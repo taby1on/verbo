@@ -13,6 +13,10 @@ npm run dev
 
 Open http://localhost:3000. For a production build, run `npm run build` and `npm start`. WebGL 2 is required for the stage. Video export also needs a browser with a supported WebCodecs video encoder.
 
+## Connect an agent
+
+Verbo exposes a local stdio MCP server. Codex and Claude Code can create and revise portable `.verb` projects, inspect camera poses, preview frames, render videos, and hand an edit back to the user in the web editor. The checkout includes project-scoped configurations for both clients. [Setup and tool examples](docs/agent-mcp.md)
+
 ## Render a storyboard
 
 With the local editor running, desktop Chrome and FFmpeg installed, render a silent H.264 MP4 with:

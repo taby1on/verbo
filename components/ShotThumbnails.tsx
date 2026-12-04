@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useMemo,useRef,useState} from "react";
 import PhoneStage, {type PhoneStageHandle} from "../bridge/PhoneStage";
-import {DEFAULT_SCENE, PALETTES, POSES, frameTime} from "./Panels";
+import {DEFAULT_SCENE, POSES, frameTime} from "./Panels";
+import {stageAppearance} from "./stage-appearance";
 import {frameView, sizes, type Project} from "./project";
 
 export type ShotImages = Record<string,string>;
@@ -52,10 +53,9 @@ export function ShotThumbnails({project,onImages}:{project:Project;onImages:(ima
     return()=>{active=false};
   },[request,ready,specifications,project,onImages]);
   if(!request)return null;
-  const scene=project.scene,[w,h]=sizes[project.aspect];
+  const [w,h]=sizes[project.aspect];
   return <div aria-hidden="true" inert style={{position:"fixed",left:"-10000px",top:0,width:240,height:240*h/w,pointerEvents:"none"}}>
-    <PhoneStage ref={stage} modelId={project.device} media={project.media??"/scenes/poster.jpg"} color={project.color||undefined}
-      background={scene.palette===0?"copper":PALETTES[scene.palette].color} sceneSettings={{key:scene.key/100,ambient:scene.ambient/100,focus:scene.focus,range:scene.range,blur:scene.blur/100}}
+    <PhoneStage ref={stage} modelId={project.device} media={project.media??"/scenes/poster.jpg"} {...stageAppearance(project)}
       onReady={()=>setReady(v=>v+1)} onError={()=>setRequest(0)} interaction="none"/>
   </div>;
 }

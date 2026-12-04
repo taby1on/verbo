@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "verbo": {
+      "type": "stdio",
+      "command": "npm",
+      "args": [
+        "--silent",
+        "run",
+        "mcp",
+        "--",
+        "--workspace",
+        "."
+      ]
+    }
+  }
+}

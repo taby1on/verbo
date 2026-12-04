@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import PhoneStage, {type PhoneStageHandle, type StageView} from "../bridge/PhoneStage";
-import { Inspector, Timeline, POSES, PALETTES, frameTime, timelineDuration, makePosePatch, type Tab } from "./Panels";
+import { Inspector, Timeline, POSES, frameTime, timelineDuration, makePosePatch, type Tab } from "./Panels";
 import { Header, Rail, Icon, PreviewHeader, type Layer, type Anchor } from "./Chrome";
 import { ShotThumbnails, type ShotImages } from "./ShotThumbnails";
 import { StudioFlows, type ExportFormat } from "./Flows";
 import { ProjectHome } from "./ProjectHome";
 import { useLocale } from "./i18n";
 import { useProjectLibrary } from "./useProjectLibrary";
+import { stageAppearance } from "./stage-appearance";
 import { renderDimensions } from "./render-options";
 import { newProject, readProject, frameView, atTime, sizes, type Key, type Project } from "./project";
 
@@ -116,6 +117,21 @@ export default function Studio(){
   function importVerb(file:File){
     return openProject(async()=>{const {readVerb}=await import("./verb");return readVerb(file);});
   }
+  const [agentLink,setAgentLink]=useState("");
+  const handledLink=useRef("");
+  useEffect(()=>{
+    const check=()=>setAgentLink(location.hash.startsWith("#verbo-open=")?location.hash:"");
+    check();window.addEventListener("hashchange",check);
+    return ()=>window.removeEventListener("hashchange",check);
+  },[]);
+  useEffect(()=>{
+    if(!agentLink || handledLink.current===agentLink || !library.ready || library.busy || kind)return;
+    handledLink.current=agentLink;
+    void openProject(async()=>{
+      const [{readAgentProject},{readVerb}]=await Promise.all([import("./agent-project"),import("./verb")]);
+      return readVerb(await readAgentProject(agentLink));
+    });
+  },[agentLink,library.ready,library.busy,kind,openProject]);
   function popup(which:Popup,rect?:Anchor){setPlaying(false);setAnchor(rect);setKind(k=>k===which?null:which);}
   function full(){if(!viewport.current)return;if(document.fullscreenElement)void document.exitFullscreen();else if(immersive)setImmersive(false);else if(viewport.current.requestFullscreen)void viewport.current.requestFullscreen().catch(()=>setImmersive(true));else setImmersive(true);}
   useEffect(()=>{
@@ -175,8 +191,7 @@ export default function Studio(){
           <div className="preview-well"><div className="preview-available" ref={area}>
             <div className="render-mat" style={{width:fitWidth*factor,height:fitWidth/ratio*factor}}>
               <PhoneStage ref={stage} modelId={p.device} media={p.media??"/scenes/poster.jpg"} shotId={sample.shotId} view={sample.view}
-                color={p.color||undefined} fold={sample.fold} background={p.scene.palette===0?"copper":PALETTES[p.scene.palette].color}
-                sceneSettings={{key:p.scene.key/100,ambient:p.scene.ambient/100,focus:p.scene.focus,range:p.scene.range,blur:p.scene.blur/100}}
+                fold={sample.fold} {...stageAppearance(p)}
                 mediaTime={t} playing={playing} interaction={tool==="pointer"?"none":tool}
                 onReady={()=>{setStageReady(true);setStageError("")}} onError={setStageError} onViewChange={stageViewChanged}/>
               {!stageReady&&!p.media&&!stageError&&<img className="render-loading" alt="" src={"/scenes/"+POSES[f.pose].key+".jpg"}/>}

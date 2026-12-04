@@ -1,3 +1,4 @@
+import { CANVAS_SIZES as sizes } from "../shared/editor-presets.mjs";
 import type { Aspect, PanelFrame, SceneSettings } from "./Panels";
 import { CURVES, DEFAULT_FRAMES, DEFAULT_SCENE, POSES, frameTime, timelineDuration } from "./Panels";
 
@@ -13,14 +14,10 @@ export function newProject(name = "After Hours"): Project {
   return {version:1,id:crypto.randomUUID(),updatedAt:Date.now(),renderOptions:{...DEFAULT_RENDER_OPTIONS},name,device:"iphoneair",color:"",aspect:"16:9",
     frames:structuredClone(DEFAULT_FRAMES),scene:{...DEFAULT_SCENE},media:null};
 }
-export const sizes: Record<Aspect,[number,number]> = {
-  "16:9":[1920,1080],"9:16":[1080,1920],"4:3":[1440,1080],"1:1":[1080,1080],
-};
-const compositions = [
-  [.98,.5,.49],[.99,.5,.48],[1.55,.53,.58],[.96,.47,.5],[1.05,.49,.5],[.99,.5,.49],
-];
+export { sizes };
+
 export function frameView(f: Key, size: [number,number]) {
-  const [factor,x,y]=compositions[f.pose];
+  const [factor,x,y]=POSES[f.pose].composition;
   return {rotation:f.rotation,scale:factor*f.scale/100,offset:[x+f.offset[0]/size[0],y+f.offset[1]/size[1]] as [number,number]};
 }
 function bezier(t:number, x1:number,y1:number,x2:number,y2:number) {

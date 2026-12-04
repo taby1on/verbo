@@ -1,4 +1,7 @@
 const messages = [
+  ["请在本机 Verbo 编辑器中打开此工程。", "Open this project in a local Verbo Studio."],
+  ["工程链接无效。", "Invalid project link."],
+  ["工程链接已过期或 Agent 已断开，请重新生成链接。", "The project link expired or the agent disconnected. Request a new link."],
   ["请关闭其他旧版 Offset Studio 标签页，再刷新此页以升级工程库。", "Close older Offset Studio tabs, then reload this tab to upgrade your projects."],
   ["当前工作室没有此工程使用的设备模型。", "This project uses a device that is unavailable in this studio."],
   ["工程内的素材已损坏，或当前浏览器不支持此格式。", "The project contains damaged or unsupported media."],

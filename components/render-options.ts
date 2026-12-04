@@ -1,15 +1,13 @@
 import type { Aspect } from "./Panels";
 import profiles from "../bridge/render-profiles.json";
 
-export const RESOLUTIONS = [720, 1080, 1440, 2160] as const;
-export const FRAME_RATES = [24, 30, 60] as const;
-export const QUALITIES = ["standard", "high", "maximum"] as const;
+import { RESOLUTIONS, FRAME_RATES, QUALITIES, DEFAULT_RENDER_OPTIONS } from "../shared/editor-presets.mjs";
+export { RESOLUTIONS, FRAME_RATES, QUALITIES, DEFAULT_RENDER_OPTIONS };
 export type RenderOptions = {
   resolution: typeof RESOLUTIONS[number];
   fps: typeof FRAME_RATES[number];
   quality: typeof QUALITIES[number];
 };
-export const DEFAULT_RENDER_OPTIONS: RenderOptions = { resolution: 1080, fps: 30, quality: "high" };
 
 export function normalizeRenderOptions(value: unknown): RenderOptions {
   const options = (value && typeof value === "object" ? value : {}) as Partial<RenderOptions>;

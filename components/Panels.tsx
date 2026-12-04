@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { CURVES, PALETTES, POSES, makePosePatch } from "../shared/editor-presets.mjs";
 import './Panels.css';
 import { useLocale } from './i18n';
 
@@ -14,25 +15,7 @@ export type PanelFrame = {
   scale: number; duration: number; ease: Ease; bezier?: Curve; thumbnail?: string;
 };
 export type SceneSettings = {palette: number; key: number; ambient: number; focus: number; range: number; blur: number};
-export const DEFAULT_SCENE: SceneSettings = {palette: 0, key: 72, ambient: 38, focus: .4, range: .85, blur: 34};
-export const PALETTES = [
-  {name:'琥珀棚光', en:'AMBER STUDIO', color:'#d49b67'},
-  {name:'冷灰棚光', en:'COOL GREY', color:'#9da3b2'},
-  {name:'鼠尾草绿', en:'SAGE STUDIO', color:'#6c7f72'},
-  {name:'暖白棚光', en:'IVORY STUDIO', color:'#dbd6c8'},
-];
-export const POSES: {name:string; en:string; key:string; rotation:Rotation}[] = [
-  {name:'正面', en:'Front', key:'front', rotation:[3,3,0]}, {name:'悬浮', en:'Hover', key:'hero', rotation:[-11,-25,17]},
-  {name:'特写', en:'Close-up', key:'detail', rotation:[-22,-39,-19]}, {name:'掠过', en:'Glide', key:'glide', rotation:[28,43,29]},
-  {name:'侧面', en:'Side', key:'edge', rotation:[9,-64,6]}, {name:'落幅', en:'Settle', key:'rest', rotation:[-15,18,-9]},
-];
-export const CURVES:Record<Ease,Curve> = {linear:[0,0,1,1], smooth:[88/246,0,122/246,1], accelerate:[.55,0,1,.45]};
-export function makePosePatch(pose:number): Pick<PanelFrame,'pose'|'rotation'|'offset'|'scale'> {
-  return {pose, rotation:[...POSES[pose].rotation], offset:[0,0], scale:100};
-}
-export const DEFAULT_FRAMES: PanelFrame[] = POSES.map((_,i)=>({
-  ...makePosePatch(i), id:'K'+String(i+1).padStart(2,'0'), duration:i===POSES.length-1?0:1, ease:'smooth'
-}));
+export { CURVES, DEFAULT_FRAMES, DEFAULT_SCENE, PALETTES, POSES, makePosePatch } from "../shared/editor-presets.mjs";
 export function frameTime(frames:PanelFrame[],index:number) {
   return frames.slice(0,index).reduce((t,frame)=>t+frame.duration,0);
 }

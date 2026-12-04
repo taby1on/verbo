@@ -1,21 +1,12 @@
 import {cp, copyFile, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {phones} from './phones.mjs';
 import {makeTablet, tablets} from './tablets.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const target = path.resolve(here, '../public/phone-stage');
 const library = process.env.OFFSET_MODEL_LIBRARY && path.resolve(process.env.OFFSET_MODEL_LIBRARY);
-const devices = [
-  ['iphone18pro','iPhone 18 Pro',325,688,30,19],
-  ['iphone18promax','iPhone 18 Pro Max',355,748,32,20],
-  ['iphoneair','iPhone Air',332,707,32,12],
-  ['iphone17','iPhone 17',319,680,29,17],
-  ['iphone17pro','iPhone 17 Pro',326,689,30,20],
-  ['iphone17promax','iPhone 17 Pro Max',355,748,32,20],
-  ['iphone17e','iPhone 17e',311,665,28,17],
-  ['iphoneduo','iPhone Duo',590,645,26,13],
-].map(([id,name,width,height,radius,depth]) => ({id,name,width,height,radius,depth,foldable:id==='iphoneduo'}));
 
 async function readJSON(file){return JSON.parse(await readFile(file,'utf8'));}
 async function saveJSON(file,value){await writeFile(file,JSON.stringify(value));}
@@ -67,6 +58,6 @@ await cp(path.join(here,'runtime'),target,{recursive:true});
 await copyFile(path.join(here,'stage-runtime.mjs'),path.join(target,'stage-runtime.mjs'));
 await mkdir(path.join(target,'vendor/gsap'),{recursive:true});
 await copyFile(path.resolve(here,'../node_modules/gsap/dist/gsap.min.js'),path.join(target,'vendor/gsap/gsap.min.js'));
-const models=library?await installLibrary():await Promise.all(devices.map(installDevice));
+const models=library?await installLibrary():await Promise.all(phones.map(installDevice));
 const generatedTablets=await Promise.all(tablets.filter(t=>!models.some(m=>m.id===t.id)).map(installDevice));
 await saveJSON(path.join(target,'catalog.json'),{schemaVersion:1,models:[...models,...generatedTablets]});

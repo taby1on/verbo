@@ -1,0 +1,5 @@
+[mcp_servers.verbo]
+command = "npm"
+args = ["--silent", "run", "mcp", "--", "--workspace", "."]
+tool_timeout_sec = 1200
+env_vars = ["OFFSET_STUDIO_ORIGIN", "CHROME_PATH", "FFMPEG_PATH"]
