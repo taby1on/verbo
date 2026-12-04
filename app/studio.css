@@ -15,3 +15,5 @@
 .studio-import span{opacity:0}.studio-import:is(:hover,:focus-visible) span{opacity:1}
 @media(min-width:1301px){.breadcrumbs{gap:10px}.preview-meta{gap:11px}.preview-meta code{letter-spacing:.15px}.rail-output{min-height:100px;margin-bottom:16px}.preview-heading{gap:24px}}
 @media(min-width:761px) and (min-height:821px){.asset-list{min-height:173px}}
+
+.agent-import{cursor:pointer;font:inherit}.agent-import:focus-visible{outline:2px solid currentColor;outline-offset:3px}

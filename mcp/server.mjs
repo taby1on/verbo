@@ -4,7 +4,7 @@ import {serveStdio} from "@modelcontextprotocol/server/stdio";
 import {z} from "zod/v4";
 import {createProject, getCatalog, inspectProject, updateProject} from "./projects.mjs";
 import {openWorkspace, studioOrigin} from "./workspace.mjs";
-import {projectLink} from "./handoff.mjs";
+import {editorOrigin, openInBrowser, projectLink} from "./handoff.mjs";
 import {renderStoryboard} from "./storyboard.mjs";
 import {CANVAS_SIZES, FRAME_RATES, POSES, QUALITIES, RESOLUTIONS} from "../shared/editor-presets.mjs";
 
@@ -86,10 +86,13 @@ function buildServer(workspace) {
   }
   tool("create_project","Create an editable .verb with embedded screen media and a camera timeline. Omit frames for the editor's default camera sequence.",projectFields,false,args=>author(args,false));
   tool("update_project","Save a revised .verb as a new file. Omitted fields are preserved; frames, if supplied, replace the timeline. An omitted mediaPath preserves the embedded original.",{source:file,...projectFields},false,args=>author(args,true));
-  tool("open_project","Return a one-time local Studio URL that opens an editable copy. Present the URL to the user or open it in the host browser. Valid for 10 minutes while this MCP session is running.",{source:file},false,async({source})=>{
+  tool("open_project","Hand an editable project to the user. To open Studio on this machine when requested, pass openInBrowser:true. Return the URL as well. The one-use link is valid for ten minutes, including after the agent exits.",{
+    source:file, openInBrowser:z.boolean().optional(),
+  },false,async({source,openInBrowser:launch})=>{
     const filename = await workspace.input(source,".verb");
     await inspectProject(filename);
-    return result(await projectLink(filename,await studioOrigin()));
+    const link=await projectLink(filename,await editorOrigin(workspace,studioOrigin));
+    return result(launch?{...link,browserRequested:await openInBrowser(link.url)}:link);
   });
   async function render(args, extension, ctx) {
     const source = await workspace.input(args.source,".verb");

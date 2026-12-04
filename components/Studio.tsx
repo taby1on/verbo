@@ -119,19 +119,23 @@ export default function Studio(){
   }
   const [agentLink,setAgentLink]=useState("");
   const handledLink=useRef("");
+  const hostedLink=Boolean(agentLink) && !["localhost","127.0.0.1","[::1]"].includes(location.hostname);
   useEffect(()=>{
     const check=()=>setAgentLink(location.hash.startsWith("#verbo-open=")?location.hash:"");
     check();window.addEventListener("hashchange",check);
     return ()=>window.removeEventListener("hashchange",check);
   },[]);
-  useEffect(()=>{
+  function importAgentLink(){
     if(!agentLink || handledLink.current===agentLink || !library.ready || library.busy || kind)return;
     handledLink.current=agentLink;
     void openProject(async()=>{
       const [{readAgentProject},{readVerb}]=await Promise.all([import("./agent-project"),import("./verb")]);
       return readVerb(await readAgentProject(agentLink));
     });
-  },[agentLink,library.ready,library.busy,kind,openProject]);
+  }
+  useEffect(()=>{
+    if(!hostedLink) importAgentLink();
+  },[agentLink,hostedLink,library.ready,library.busy,kind,openProject]);
   function popup(which:Popup,rect?:Anchor){setPlaying(false);setAnchor(rect);setKind(k=>k===which?null:which);}
   function full(){if(!viewport.current)return;if(document.fullscreenElement)void document.exitFullscreen();else if(immersive)setImmersive(false);else if(viewport.current.requestFullscreen)void viewport.current.requestFullscreen().catch(()=>setImmersive(true));else setImmersive(true);}
   useEffect(()=>{
@@ -209,6 +213,10 @@ export default function Studio(){
       </main>
     </div>}
     {!home&&<ShotThumbnails project={p} onImages={setShotImages}/>}
+    {hostedLink && handledLink.current!==agentLink && <button type="button" className="studio-notice agent-import"
+      disabled={!library.ready||library.busy} onClick={importAgentLink}>
+      {tr("在编辑器中打开本机工程","Open local project in the editor")}
+    </button>}
     {commonFlow}{(notice||library.storageError)&&<div className="studio-notice" role="status">{notice||errorText(library.storageError)}</div>}
   </MotionConfig>;
 }

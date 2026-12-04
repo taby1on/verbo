@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import {installedRuntime, startInstalledStudio} from "./studio.mjs";
 
 export async function openWorkspace(directory) {
   const root = await fs.realpath(path.resolve(directory));
@@ -41,6 +42,7 @@ export async function openWorkspace(directory) {
 
 export async function studioOrigin() {
   const explicit = process.env.OFFSET_STUDIO_ORIGIN;
+  if (installedRuntime && !explicit) return startInstalledStudio();
   const candidates = explicit ? [explicit] : ["http://127.0.0.1:3000", "http://127.0.0.1:4181"];
   for (const candidate of candidates) {
     const url = new URL(candidate);
