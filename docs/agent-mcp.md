@@ -2,7 +2,9 @@
 
 The MCP server runs on the machine holding your media. An agent can turn a screenshot or screen recording into an editable `.verb` file, check the framing, render a silent MP4, and give the user a link to continue editing in Studio. Media inspection and preview return selected images and metadata to the connected agent. The project files and full-resolution exports are saved in the configured workspace.
 
-## Start in the Verbo checkout
+To use Verbo in your own product repo, follow the [project installer](../INSTALL.md). It registers Codex or Claude Code and starts the editor when needed.
+
+## Develop in the Verbo checkout
 
 From the repository root, install the dependencies and start Studio.
 
@@ -40,7 +42,7 @@ With the bundled sample image, an agent can run the following sequence immediate
 ```
 
 3. Call `verbo_preview` with `{"source":"demo/intro.verb","time":1.5,"destination":"demo/detail.png"}`. The response includes an inline preview. The full PNG is saved in the workspace.
-4. Call `verbo_open_project` with `{"source":"demo/intro.verb"}`. Return the URL to the user or open it in the local browser. A successful import creates an independent editable copy in the browser library. The one-use link expires after ten minutes and needs its MCP server process to stay running. The saved file can also be opened from **Home → Import project**.
+4. Call `verbo_open_project` with `{"source":"demo/intro.verb"}`. Return the URL to the user or open it in the local browser. A successful import creates an independent editable copy in the browser library. The one-use link expires after ten minutes and survives the calling agent session. Pass `openInBrowser: true` when the user wants the system browser to open immediately. The saved file can also be opened from **Home → Import project**.
 5. Call `verbo_render` with `{"source":"demo/intro.verb","destination":"demo/intro.mp4"}`. It uses the saved export settings. An agent can override `resolution`, `fps`, or `quality` for this output.
 
 To revise an existing project, call `verbo_inspect_project` with its `source`, then call `verbo_update_project` with that source, a new `destination`, and the fields to change. Supplying `frames` replaces the camera timeline. Omitted media, scene settings and timeline fields are carried forward. To take a human edit back to the agent, use **Export → Project** in Studio and save the downloaded file inside the workspace.
@@ -66,24 +68,6 @@ Use `verbo_render_storyboard` when a sequence needs multiple source clips or dev
 }
 ```
 
-## Connect from another product repository
+## Project registration
 
-Start Studio from its installed checkout. Put the project-scoped MCP configuration in the product workspace where the agent and media live. Use absolute paths for the Node entry point and workspace so the client can launch from a subfolder.
-
-For Codex, merge this table into the product's `.codex/config.toml`, substituting the two paths.
-
-```toml
-[mcp_servers.verbo]
-command = "node"
-args = ["/absolute/path/to/verbo/mcp/server.mjs", "--workspace", "/absolute/path/to/product"]
-env_vars = ["OFFSET_STUDIO_ORIGIN", "CHROME_PATH", "FFMPEG_PATH"]
-tool_timeout_sec = 1200
-```
-
-For Claude Code, run from the product root. Replace the Verbo checkout path.
-
-```sh
-claude mcp add --scope project --transport stdio verbo -- node "/absolute/path/to/verbo/mcp/server.mjs" --workspace "$PWD"
-```
-
-To remove registration, remove the Verbo table from the project's Codex configuration or run `claude mcp remove verbo --scope project`. The saved projects and exports remain accessible in the workspace.
+Use the [installer and client instructions](../INSTALL.md) from the product worktree. To remove a registration, remove the Verbo table from the project's Codex configuration or run `claude mcp remove verbo --scope project`. For a setup installed with this release, the runtime is in `.verbo/runtime`. Keep any recordings and saved projects when removing it.

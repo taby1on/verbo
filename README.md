@@ -15,7 +15,11 @@ Open http://localhost:3000. For a production build, run `npm run build` and `npm
 
 ## Connect an agent
 
-Verbo exposes a local stdio MCP server. Codex and Claude Code can create and revise portable `.verb` projects, inspect camera poses, preview frames, render videos, and hand an edit back to the user in the web editor. The checkout includes project-scoped configurations for both clients. [Setup and tool examples](docs/agent-mcp.md)
+In your own product repo, ask Codex or Claude Code to install Verbo and give it your screen recording. It can inspect the interaction, build a camera timeline, and open the editable result in your browser. [Install Verbo in a product repo](INSTALL.md)
+
+> 按 https://github.com/taby1on/verbo/blob/mcp-v0.1.0/INSTALL.md 给这个 repo 安装 Verbo MCP。把我给你的录屏做成可编辑的 demo，然后打开网页编辑器。
+
+[Agent tools and examples](docs/agent-mcp.md)
 
 ## Render a storyboard
 
