@@ -1,0 +1,19 @@
+.studio-settings-button,.studio-settings-close {
+  display:inline-grid;place-items:center;flex:none;width:36px;height:36px;padding:0;
+  border:0;border-radius:50%;background:#292a2c;color:var(--text);
+}
+.studio-settings-button:is(:hover,:focus-visible),.studio-settings-close:hover {background:#37383b}
+dialog.studio-settings {position:fixed;inset:0;margin:auto;padding:0;width:min(360px,calc(100vw - 32px));max-width:none;max-height:90dvh;
+  border:1px solid #414246;border-radius:16px;background:#1c1d20;color:var(--text);box-shadow:0 16px 70px #0008}
+.studio-settings::backdrop {background:#08090ba8}
+.studio-settings-content {padding:20px}
+.studio-settings-heading {display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.studio-settings-heading h2 {margin:0;font-size:18px;font-weight:550}
+.studio-settings-close {width:30px;height:30px;background:#2b2c2f}
+.studio-languages {border:0;margin:0;padding:0;min-width:0}
+.studio-languages legend {margin-bottom:9px;font-size:12px;color:var(--mid)}
+.studio-languages label {display:flex;align-items:center;gap:10px;min-height:43px;padding:0 12px;border-radius:7px;cursor:pointer}
+.studio-languages label:hover {background:#27282a}
+.studio-languages label:has(:checked) {background:#373126;color:var(--gold)}
+.studio-languages input {accent-color:var(--gold);width:15px;height:15px;cursor:pointer}
+.studio-languages label:focus-within {outline:1px solid var(--gold);outline-offset:1px}

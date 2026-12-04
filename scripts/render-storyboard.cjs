@@ -4,19 +4,25 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { chromium } = require("playwright-core");
+const { parseArgs } = require("node:util");
+const profiles = require("../bridge/render-profiles.json");
 
 // Playwright serializes this function into the stage's browser context.
-async function renderClip({ shot, width, height, fps, frames }) {
-  const { Output, Mp4OutputFormat, BufferTarget, CanvasSource } = await import("/__render_mux.mjs");
+async function renderClip({ shot, width, height, fps, frames, bitrate, supersample }) {
+  const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, canEncodeVideo } = await import("/__render_mux.mjs");
   const stage = window.offsetStage;
+  if (!await canEncodeVideo("avc", {width, height, bitrate, frameRate:fps})) {
+    throw Error("H.264 encoding is unavailable for this resolution and frame rate.");
+  }
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { alpha: false });
-  const track = new CanvasSource(canvas, { codec: "avc", bitrate: 12000000, keyFrameInterval: 1 });
+  const track = new CanvasSource(canvas, { codec: "avc", bitrate, keyFrameInterval: 1 });
   output.addVideoTrack(track, { frameRate: fps });
   await output.start();
+  stage.beginCapture(width, height, supersample);
 
   function drawLabel(label, frame) {
     const ratio = width / 1920;
@@ -25,7 +31,7 @@ async function renderClip({ shot, width, height, fps, frames }) {
     const y = (label.y ?? 0.36) * height / ratio;
     ctx.save();
     ctx.scale(ratio, ratio);
-    ctx.globalAlpha = Math.min(1, (frame + 0.5) / Math.min(7, frames * 0.15), (frames - frame) / Math.min(5, frames * 0.1));
+    ctx.globalAlpha = Math.min(1, (frame + 0.5) / Math.min(7 * fps / 30, frames * 0.15), (frames - frame) / Math.min(5 * fps / 30, frames * 0.1));
     ctx.textAlign = right ? "right" : "left";
     ctx.textBaseline = "top";
     ctx.shadowColor = "rgba(0,0,0,.34)";
@@ -64,6 +70,7 @@ async function renderClip({ shot, width, height, fps, frames }) {
     if (shot.label) drawLabel(shot.label, frame);
     await track.add(frame / fps, 1 / fps);
   }
+  stage.endCapture();
   await output.finalize();
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([output.target.buffer], { type: "video/mp4" }));
@@ -73,10 +80,22 @@ async function renderClip({ shot, width, height, fps, frames }) {
 }
 
 async function main() {
-  const [input, destination] = process.argv.slice(2);
-  if (!input || !destination) throw Error("Usage: node scripts/render-storyboard.cjs storyboard.json output.mp4");
+  const { values, positionals: [input, destination] } = parseArgs({
+    allowPositionals: true,
+    options: { resolution: { type: "string" }, fps: { type: "string" }, quality: { type: "string" } },
+  });
+  if (!input || !destination) throw Error("Usage: node scripts/render-storyboard.cjs storyboard.json output.mp4 [--resolution 1440 --fps 60 --quality high]");
   const spec = JSON.parse(await fs.readFile(input, "utf8"));
-  const { width = 1920, height = 1080, fps = 30, shots } = spec;
+  const { shots } = spec;
+  const baseWidth = spec.width ?? 1920, baseHeight = spec.height ?? 1080;
+  const resolution = Number(values.resolution ?? spec.resolution ?? Math.min(baseWidth, baseHeight));
+  const factor = resolution / Math.min(baseWidth, baseHeight);
+  const width = Math.round(baseWidth * factor / 2) * 2, height = Math.round(baseHeight * factor / 2) * 2;
+  const fps = Number(values.fps ?? spec.fps ?? 30);
+  const quality = values.quality ?? spec.quality ?? "high";
+  if (!Object.hasOwn(profiles, quality)) throw Error("Quality must be standard, high or maximum.");
+  const { bitsPerPixel, supersample } = profiles[quality];
+  const bitrate = Math.round(width * height * fps * bitsPerPixel);
   if (![width, height, fps].every(n => Number.isInteger(n) && n > 0) || !Array.isArray(shots) || !shots.length) {
     throw Error("Expected a nonempty shots array and positive integer width, height and fps");
   }
@@ -134,7 +153,7 @@ async function main() {
       console.log("Rendering", index + 1, "/", shots.length, shot.model);
       const [download, blobUrl] = await Promise.all([
         page.waitForEvent("download", { timeout: 20 * 60 * 1000 }),
-        page.evaluate(renderClip, { shot: { ...shot, start, end }, width, height, fps, frames }),
+        page.evaluate(renderClip, { shot: { ...shot, start, end }, width, height, fps, frames, bitrate, supersample }),
       ]);
       const name = String(index + 1) + ".mp4";
       await download.saveAs(path.join(job, name));

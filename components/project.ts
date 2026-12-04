@@ -1,14 +1,16 @@
 import type { Aspect, PanelFrame, SceneSettings } from "./Panels";
 import { CURVES, DEFAULT_FRAMES, DEFAULT_SCENE, POSES, frameTime, timelineDuration } from "./Panels";
 
+import { DEFAULT_RENDER_OPTIONS, type RenderOptions } from "./render-options";
+
 export type Key = PanelFrame & { fold?: number };
 export type Project = {
-  version: 1; name: string; device: string; color: string; aspect: Aspect;
+  version: 1; id: string; updatedAt: number; thumbnail?: string; renderOptions: RenderOptions; name: string; device: string; color: string; aspect: Aspect;
   frames: Key[]; scene: SceneSettings; media: File | null;
   source?: {type: "figma" | "github"; url: string};
 };
-export function newProject(): Project {
-  return {version:1,name:"After Hours",device:"iphoneair",color:"",aspect:"16:9",
+export function newProject(name = "After Hours"): Project {
+  return {version:1,id:crypto.randomUUID(),updatedAt:Date.now(),renderOptions:{...DEFAULT_RENDER_OPTIONS},name,device:"iphoneair",color:"",aspect:"16:9",
     frames:structuredClone(DEFAULT_FRAMES),scene:{...DEFAULT_SCENE},media:null};
 }
 export const sizes: Record<Aspect,[number,number]> = {
@@ -41,50 +43,6 @@ export function atTime(frames:Key[],seconds:number,aspect:Aspect) {
     scale:mix(a.scale,b.scale),offset:[mix(a.offset[0],b.offset[0]),mix(a.offset[1],b.offset[1])] as [number,number]},
     fold:mix(f.fold??1,next.fold??1)};
 }
-function database():Promise<IDBDatabase>{
-  return new Promise((resolve,reject)=>{
-    const request=indexedDB.open("offset-studio-projects",1);
-    request.onupgradeneeded=()=>request.result.createObjectStore("projects");
-    request.onsuccess=()=>resolve(request.result); request.onerror=()=>reject(request.error);
-  });
-}
-const mediaKeys=new WeakMap<File,string>();
-export async function readProject():Promise<Project|undefined>{
-  const db=await database();return new Promise((resolve,reject)=>{
-    const tx=db.transaction("projects"),store=tx.objectStore("projects"),doc=store.get("workspace");
-    let project:Project|undefined;
-    doc.onsuccess=()=>{
-      const p=doc.result;if(p?.version!==1||!p.frames?.length)return;
-      project=p;
-      const key=p.mediaKey??(p.screenStored?"screen":null);
-      if(key){
-        const screen=store.get(key);
-        screen.onsuccess=()=>{
-          const media:File|null=screen.result??null;
-          if(media)mediaKeys.set(media,key);
-          project={...p,media};
-        };
-      }
-    };
-    tx.oncomplete=()=>{db.close();resolve(project)};
-    tx.onabort=()=>{db.close();reject(tx.error)};
-  });
-}
-export async function writeProject(project:Project){
-  const db=await database();return new Promise<void>((resolve,reject)=>{
-    const tx=db.transaction("projects","readwrite"),store=tx.objectStore("projects"),prev=store.get("workspace");
-    const file=project.media;
-    const key=file?mediaKeys.get(file)??"screen/"+crypto.randomUUID():null;
-    if(file&&key){
-      mediaKeys.set(file,key);
-      const existing=store.getKey(key);
-      existing.onsuccess=()=>{if(existing.result===undefined)store.put(file,key)};
-    }
-    prev.onsuccess=()=>{
-      const last=prev.result?.mediaKey??(prev.result?.screenStored?"screen":null);
-      if(last&&last!==key)store.delete(last);
-      store.put({...project,media:null,screenStored:false,mediaKey:key},"workspace");
-    };
-    tx.oncomplete=()=>{db.close();resolve()};tx.onabort=()=>{db.close();reject(tx.error)};
-  });
-}
+
+export { ensureStarterProject, listProjects, readProject, renameProject, setActiveProject, writeProject } from "./project-store";
+export type { ProjectSummary } from "./project-store";

@@ -224,23 +224,60 @@ function start(stage){
   });
   const repaint=()=>{lens.draw(settings);dirty=false;return canvas;};
   const exportCanvas=document.createElement('canvas');
-  function capture(width,height){
-    if(!width||!height)return repaint();
-    width=Math.max(1,Math.round(width));height=Math.max(1,Math.round(height));
+  let captureSession=null;
+  const gl=renderer.getContext();
+  const maxViewport=gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+  const maxSide=Math.min(renderer.capabilities.maxTextureSize,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+  function beginCapture(width,height,supersample=1){
+    if(captureSession)throw new Error('A frame export is already running.');
+    if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||
+       width>Math.min(maxSide,maxViewport[0])||height>Math.min(maxSide,maxViewport[1])){
+      throw new Error('The requested render size exceeds the GPU framebuffer limit.');
+    }
+    // The depth-of-field pass has multisampled HDR color and depth attachments.
+    // At UHD, spend the memory on native pixels and MSAA; at smaller sizes
+    // the same budget also smooths reflections and texture detail via SSAA.
+    const scale=Math.max(1,Math.min(supersample,Math.sqrt(8294400/(width*height)),
+      Math.min(maxSide,maxViewport[0])/width,Math.min(maxSide,maxViewport[1])/height));
+    captureSession={width,height,scale,ratio:renderer.getPixelRatio(),size:renderer.getSize(new THREE.Vector2()),
+      view:camera.view?{...camera.view}:null,aspect:camera.aspect};
+    renderer.setDrawingBufferSize(width,height,scale);
+    if(gl.drawingBufferWidth<width||gl.drawingBufferHeight<height||gl.isContextLost()){
+      endCapture();throw new Error('The GPU could not allocate the requested output size.');
+    }
     if(exportCanvas.width!==width)exportCanvas.width=width;
     if(exportCanvas.height!==height)exportCanvas.height=height;
-    const ctx=exportCanvas.getContext('2d');
-    const size=renderer.getSize(new THREE.Vector2()),ratio=renderer.getPixelRatio(),view=camera.view?{...camera.view}:null,aspect=camera.aspect;
+  }
+  function endCapture(){
+    if(!captureSession)return;
+    const {ratio,size,view,aspect}=captureSession;
+    captureSession=null;
+    renderer.setDrawingBufferSize(size.x,size.y,ratio);
+    camera.aspect=aspect;camera.view=view;camera.updateProjectionMatrix();dirty=true;
+  }
+  function capture(width,height){
+    if(!captureSession&&!width&&!height)return repaint();
+    const singleFrame=!captureSession;
+    if(singleFrame)beginCapture(width,height);
     try{
-      renderer.setDrawingBufferSize(width,height,1);
-      const offset=currentView.offset;
-      camera.setViewOffset(width,height,(.5-offset[0])*width,(.5-offset[1])*height,width,height);
-      lens.draw(settings);ctx.drawImage(canvas,0,0,width,height);
+      const {width:w,height:h,scale}=captureSession;
+      if(canvas.width!==Math.floor(w*scale)||canvas.height!==Math.floor(h*scale)){
+        // A viewport resize between encoded frames updates the preview buffer.
+        captureSession.size.copy(renderer.getSize(new THREE.Vector2()));
+        captureSession.ratio=renderer.getPixelRatio();captureSession.aspect=camera.aspect;
+        captureSession.view=camera.view?{...camera.view}:null;
+        renderer.setDrawingBufferSize(w,h,scale);
+      }
+      camera.setViewOffset(w,h,(.5-currentView.offset[0])*w,(.5-currentView.offset[1])*h,w,h);
+      lens.draw(settings);
+      if(gl.isContextLost())throw new Error('The GPU context was lost during export.');
+      const ctx=exportCanvas.getContext('2d',{alpha:false});
+      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+      ctx.drawImage(canvas,0,0,w,h);
+      return exportCanvas;
     }finally{
-      renderer.setDrawingBufferSize(size.x,size.y,ratio);
-      camera.aspect=aspect;camera.view=view;camera.updateProjectionMatrix();dirty=true;
+      if(singleFrame)endCapture();
     }
-    return exportCanvas;
   }
   let lightingPanelOpen=false;
   const lightingObserver=new MutationObserver(()=>{
@@ -249,7 +286,7 @@ function start(stage){
     lightingPanelOpen=open;
   });
   lightingObserver.observe(document.body,{childList:true});
-  renderer.setAnimationLoop(()=>{if(dirty||lightingPanelOpen||stage.video()&&!stage.video().paused)repaint();});
+  renderer.setAnimationLoop(()=>{if(!captureSession&&(dirty||lightingPanelOpen||stage.video()&&!stage.video().paused))repaint();});
   async function setMedia(value){
     const id=++mediaId;stage.clearMedia();dirty=true;
     if(!value)return;
@@ -308,7 +345,7 @@ function start(stage){
   }
   apply({});repaint();
   window.addEventListener('pagehide',()=>{lightingObserver.disconnect();copper.dispose();lens.dispose();},{once:true});
-  return {apply,capture,setMedia,seekMedia};
+  return {apply,capture,beginCapture,endCapture,setMedia,seekMedia};
 }
 
 try{

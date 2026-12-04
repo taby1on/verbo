@@ -21,6 +21,8 @@ With the local editor running, desktop Chrome and FFmpeg installed, render a sil
 node scripts/render-storyboard.cjs storyboard.json output.mp4
 ```
 
+To render a 1440p, 60 fps master from the same cut, add `--resolution 1440 --fps 60 --quality high`. The editor offers short-edge resolutions of 720, 1080, 1440 and 2160 pixels, frame rates of 24, 30 and 60, and the quality presets `standard`, `high` and `maximum`. These CLI options override the settings saved in the storyboard. Higher quality increases the target bitrate and supersamples the 3D scene within the GPU's framebuffer budget. The stage also filters video textures at oblique angles.
+
 Each shot selects a device, local clip, source time range in seconds, output duration in seconds and camera keyframes. Paths to clips are relative to the JSON file. Camera keyframe time `t` runs from 0 to 1 within a shot. The example moves the camera toward the upper portion of a portrait recording.
 
 ```json
@@ -38,6 +40,10 @@ Each shot selects a device, local clip, source time range in seconds, output dur
 ```
 
 `OFFSET_STUDIO_ORIGIN` defaults to `http://127.0.0.1:3000`. Set `CHROME_PATH` or `FFMPEG_PATH` to select a specific executable.
+
+## Projects
+
+Home shows the latest project and the local project library. Open a project or rename it in the list. In the editor, choose **Export → Project → Download project** to save a portable `.verb` file, then select **Import project** on any Verbo home screen to open an independent editable copy. The file embeds the screen media along with device selection, camera keyframes, scene and export settings. The installed model library supplies device geometry. The gear beside Workspace switches between English and Simplified Chinese.
 
 ## Device assets
 

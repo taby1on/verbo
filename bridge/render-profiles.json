@@ -1,0 +1,5 @@
+{
+  "standard": { "bitsPerPixel": 0.15, "supersample": 1 },
+  "high": { "bitsPerPixel": 0.26, "supersample": 1.5 },
+  "maximum": { "bitsPerPixel": 0.4, "supersample": 2 }
+}

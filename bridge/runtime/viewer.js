@@ -130,7 +130,11 @@ function resize() {
   const compact=window.innerWidth<=760;
   if(compact!==compactStoryboard){$('storyboard-panel').hidden=compact;$('shot-panel-toggle').setAttribute('aria-expanded',String(!compact));compactStoryboard=compact;}
   const width = Math.max(1, viewport.clientWidth), height = Math.max(1, viewport.clientHeight);
-  renderer.setSize(width, height, false);
+  // Oversample small non-Retina previews too. Bound the preview framebuffer
+  // independently from export resolution and from the CSS layout.
+  const desiredRatio = Math.max(1.5, Math.min(window.devicePixelRatio || 1, 2));
+  const previewRatio = Math.max(1, Math.min(desiredRatio, Math.sqrt(3686400 / (width * height))));
+  renderer.setDrawingBufferSize(width, height, previewRatio);
   configureCameraViewport(camera,shotViewport());
   if (modelBounds && shotTransition?.snapshot().active) {
     shotTransition.refit();
@@ -455,7 +459,12 @@ function applyTexture(texture, mode, label) {
   currentTexture = texture;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.flipY = targetSlots()[0]?.object.userData?.screenTextureFlipY ?? false;
-  texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+  // A portrait recording is frequently minified onto a tilted screen. Sample
+  // a filtered hierarchy instead of a single base-level video texel footprint.
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 16);
   texture.needsUpdate = true;
   for (const slot of targetSlots()) {
     let material;

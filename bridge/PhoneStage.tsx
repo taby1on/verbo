@@ -2,6 +2,7 @@
 
 import {forwardRef,useCallback,useEffect,useImperativeHandle,useRef,useState} from 'react';
 import type {CSSProperties} from 'react';
+import {useLocale} from '../components/i18n';
 
 export type StageView = {rotation: [number,number,number]; scale:number; offset:[number,number]};
 export type StageTransition = {from:string;to:string;progress:number;bezier?:[number,number,number,number];fromView?:Partial<StageView>;toView?:Partial<StageView>};
@@ -13,11 +14,14 @@ export type StageFrame = {
 };
 export type PhoneStageHandle = {
   ready(): boolean;
+  beginCapture(width:number,height:number,supersample:number):void;
+  endCapture():void;
   capture(width?:number,height?:number):HTMLCanvasElement|null;
   applyFrame(frame:StageFrame):void;
   seekMedia(seconds:number):Promise<void>;
 };
 type StageAPI = {
+  beginCapture(width:number,height:number,supersample:number):void;endCapture():void;
   apply(frame:StageFrame):void;capture(width?:number,height?:number):HTMLCanvasElement;
   setMedia(media:File|Blob|string|null):Promise<void>;seekMedia(seconds:number):Promise<void>;
 };
@@ -31,6 +35,7 @@ const aliases:Record<string,string>={air:'iphoneair',p18:'iphone18pro',p18max:'i
 export const PhoneStage=forwardRef<PhoneStageHandle,PhoneStageProps>(function PhoneStage(
   {modelId='iphoneair',media='/scenes/poster.jpg',className,style,onReady,onError,onViewChange,...frame},ref
 ){
+  const {t,errorText}=useLocale();
   const model=aliases[modelId]||modelId;
   const iframe=useRef<HTMLIFrameElement>(null),runtime=useRef<StageAPI|null>(null);
   const [attached,setAttached]=useState<StageAPI|null>(null);
@@ -42,6 +47,8 @@ export const PhoneStage=forwardRef<PhoneStageHandle,PhoneStageProps>(function Ph
   const fail=useCallback((message:string)=>{setError(message);latest.current.onError?.(message);},[]);
   useImperativeHandle(ref,()=>({
     ready:()=>Boolean(runtime.current&&appliedMedia.current),
+    beginCapture:(width,height,supersample)=>runtime.current?.beginCapture(width,height,supersample),
+    endCapture:()=>runtime.current?.endCapture(),
     capture:(width,height)=>runtime.current?.capture(width,height)??null,
     applyFrame:changes=>runtime.current?.apply(changes),
     seekMedia:seconds=>runtime.current?.seekMedia(seconds)??Promise.resolve(),
@@ -96,9 +103,9 @@ export const PhoneStage=forwardRef<PhoneStageHandle,PhoneStageProps>(function Ph
     return ()=>{cancelled=true;appliedMedia.current=false;};
   },[model,media,attached,fail]);
   return <div className={className} style={{position:'relative',width:'100%',height:'100%',overflow:'hidden',...style}}>
-    <iframe ref={iframe} key={model} title="3D 设备预览" src={'/phone-stage/stage.html?model='+encodeURIComponent(model)}
+    <iframe ref={iframe} key={model} title={t('3D 设备预览','3D device preview')} src={'/phone-stage/stage.html?model='+encodeURIComponent(model)}
       onLoad={handleLoad} allow="autoplay" style={{border:0,display:'block',width:'100%',height:'100%',background:'transparent'}}/>
-    {error&&<span role="alert" style={{position:'absolute',inset:'auto 8px 8px',color:'#f5ede4',background:'#251f20e8',borderRadius:5,padding:'6px 9px',fontSize:12}}>{error}</span>}
+    {error&&<span role="alert" style={{position:'absolute',inset:'auto 8px 8px',color:'#f5ede4',background:'#251f20e8',borderRadius:5,padding:'6px 9px',fontSize:12}}>{errorText(error)}</span>}
   </div>;
 });
 export default PhoneStage;
