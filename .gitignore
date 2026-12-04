@@ -1,0 +1,8 @@
+.next/
+node_modules/
+public/phone-stage/
+next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+.env*
+!.env.example

@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icon / diamond-plus" clip-path="url(#clip0_0_832)">
+<path id="Vector" d="M7.5 5V10" stroke-width="1.03125" stroke-linecap="round" stroke-linejoin="round" stroke="#C1C0BC"/>
+<path id="Vector_2" d="M1.6875 6.4375C1.54747 6.57739 1.43638 6.7435 1.36059 6.92635C1.2848 7.1092 1.24578 7.30519 1.24578 7.50313C1.24578 7.70106 1.2848 7.89705 1.36059 8.0799C1.43638 8.26275 1.54747 8.42886 1.6875 8.56875L6.43125 13.3125C6.57114 13.4525 6.73725 13.5636 6.9201 13.6394C7.10295 13.7152 7.29894 13.7542 7.49687 13.7542C7.69481 13.7542 7.8908 13.7152 8.07365 13.6394C8.2565 13.5636 8.42261 13.4525 8.5625 13.3125L13.3063 8.56875C13.4463 8.42886 13.5574 8.26275 13.6332 8.0799C13.709 7.89705 13.748 7.70106 13.748 7.50313C13.748 7.30519 13.709 7.1092 13.6332 6.92635C13.5574 6.7435 13.4463 6.57739 13.3063 6.4375L8.5625 1.69375C8.42261 1.55372 8.2565 1.44263 8.07365 1.36684C7.8908 1.29105 7.69481 1.25203 7.49687 1.25203C7.29894 1.25203 7.10295 1.29105 6.9201 1.36684C6.73725 1.44263 6.57114 1.55372 6.43125 1.69375L1.6875 6.4375Z" stroke-width="1.03125" stroke-linecap="round" stroke-linejoin="round" stroke="#C1C0BC"/>
+<path id="Vector_3" d="M5 7.5H10" stroke-width="1.03125" stroke-linecap="round" stroke-linejoin="round" stroke="#C1C0BC"/>
+</g>
+<defs>
+<clipPath id="clip0_0_832">
+<rect width="15" height="15" fill="white"/>
+</clipPath>
+</defs>
+</svg>

@@ -1,0 +1,32 @@
+{
+  "name": "offset-studio",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "predev": "node bridge/prepare.mjs",
+    "dev": "next dev",
+    "prebuild": "node bridge/prepare.mjs",
+    "build": "next build --webpack",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.0",
+    "@fontsource-variable/noto-sans-sc": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@tailwindcss/postcss": "^4.1.0",
+    "framer-motion": "^12.18.1",
+    "gsap": "3.15.0",
+    "mediabunny": "^1.66.5",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "playwright-core": "^1.58.2",
+    "typescript": "~5.9.3"
+  }
+}
