@@ -2,7 +2,7 @@
 
 The MCP server runs on the machine holding your media. An agent can turn a screenshot or screen recording into an editable `.verb` file, check the framing, render a silent MP4, and give the user a link to continue editing in Studio. Media inspection and preview return selected images and metadata to the connected agent. The project files and full-resolution exports are saved in the configured workspace.
 
-To use Verbo in your own product repo, follow the [project installer](../INSTALL.md). It registers Codex or Claude Code and starts the editor when needed.
+To use Verbo in your own product repo, follow the [project installer](../INSTALL.md). The installer registers Verbo for Codex by default. Pass `--client claude` or `--client both` for Claude Code.
 
 ## Develop in the Verbo checkout
 
@@ -71,3 +71,9 @@ Use `verbo_render_storyboard` when a sequence needs multiple source clips or dev
 ## Project registration
 
 Use the [installer and client instructions](../INSTALL.md) from the product worktree. To remove a registration, remove the Verbo table from the project's Codex configuration or run `claude mcp remove verbo --scope project`. For a setup installed with this release, the runtime is in `.verbo/runtime`. Keep any recordings and saved projects when removing it.
+
+### Use a hosted Verbo editor
+
+If your team has deployed this version of Verbo on HTTPS, append `--editor-url https://YOUR-VERBO-HOST` to the install command. You can also rerun the installed script to change that setting. The agent will open your hosted editor. Click **Open local project in the editor** and allow local access if your browser prompts. The local MCP sends the selected project to that browser tab. The handoff serves one file on loopback and checks the exact configured editor origin. The repo, recording, and project do not need to be uploaded to a Verbo server for this flow. To return to the on-device editor, remove the generated `.verbo/editor.json` setting.
+
+Both modes require the browser and the agent's local runtime to be on the same machine for a one-click handoff. From a remote dev container or a cloud agent, download the exported `.verb` and open it through **Import project** on your own device.

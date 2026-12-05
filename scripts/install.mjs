@@ -6,10 +6,10 @@ import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {parseArgs} from "node:util";
 
-const release = "mcp-v0.1.0";
+const release = "mcp-v0.1.1";
 const repository = "https://github.com/taby1on/verbo.git";
 const {values} = parseArgs({options:{
-  client:{type:"string",default:"both"}, source:{type:"string"}, ref:{type:"string"},
+  client:{type:"string",default:"codex"}, source:{type:"string"}, ref:{type:"string"},
   "editor-url":{type:"string"}, help:{type:"boolean"},
 }});
 
@@ -90,7 +90,7 @@ async function install() {
   const source=values.source?await fs.realpath(values.source):repository;
   let workspace;
   try {workspace=await fs.realpath(git(process.cwd(),"rev-parse","--show-toplevel"));}
-  catch {throw Error("Run this installer from inside the Git repository containing your product and recordings.");}
+  catch {throw Error("Run this installer inside the Git repository where you want to use Verbo.");}
   const directory=path.join(workspace,".verbo");
   await fs.mkdir(directory,{mode:0o700}).catch(e=>{if(e.code!=="EEXIST")throw e;});
   if(!(await fs.lstat(directory)).isDirectory()) throw Error("Expected a real .verbo directory in this repo.");
@@ -112,11 +112,9 @@ async function install() {
       await fs.rename(path.join(tmp,"editor.json"),dest);
     } finally {await fs.rm(tmp,{recursive:true,force:true});}
   }
-  console.log("Verbo "+revision.slice(0,12)+" is installed in "+workspace+".");
   if(configured.length) console.log("Configured: "+configured.join(", "));
   if(existing.length) console.log("Already configured: "+existing.join(", "));
-  if(values.client!=="claude") console.log("Codex: trust this project and start a new session to load verbo.");
-  if(values.client!=="codex") console.log("Claude Code: approve the project server verbo in /mcp, then reconnect if needed.");
-  console.log("Try: Use Verbo to inspect my screen recording, save an editable .verb, and open the project in the web editor.");
+  const clientName={codex:"Codex",claude:"Claude Code",both:"Codex and Claude Code"}[values.client];
+  console.log("Verbo "+revision.slice(0,12)+" is installed for "+clientName+" in "+workspace+".");
 }
 install().catch(error=>{console.error("Verbo installation: "+error.message);process.exitCode=1;});

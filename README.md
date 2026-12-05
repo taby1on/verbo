@@ -1,6 +1,14 @@
 # Verbo · Offset Studio
 
-A browser-based motion editor for turning a screen recording into a device demo. Import local media, choose a 3D device, animate its camera with editable keyframes and easing curves, and export a clip from the editor.
+A browser-based motion editor for creating product demos with animated 3D devices.
+
+## Install in Codex
+
+Open your project in Codex and paste this message.
+
+> 请按 https://github.com/taby1on/verbo/blob/main/INSTALL.md 在当前项目里安装 Verbo。
+
+[Installation instructions](INSTALL.md)
 
 ## Run locally
 
@@ -12,14 +20,6 @@ npm run dev
 ```
 
 Open http://localhost:3000. For a production build, run `npm run build` and `npm start`. WebGL 2 is required for the stage. Video export also needs a browser with a supported WebCodecs video encoder.
-
-## Connect an agent
-
-In your own product repo, ask Codex or Claude Code to install Verbo and give it your screen recording. It can inspect the interaction, build a camera timeline, and open the editable result in your browser. [Install Verbo in a product repo](INSTALL.md)
-
-> 按 https://github.com/taby1on/verbo/blob/mcp-v0.1.0/INSTALL.md 给这个 repo 安装 Verbo MCP。把我给你的录屏做成可编辑的 demo，然后打开网页编辑器。
-
-[Agent tools and examples](docs/agent-mcp.md)
 
 ## Render a storyboard
 
@@ -64,6 +64,8 @@ To use your own licensed local copy of the prototype library, set `OFFSET_MODEL_
 - Next.js App Router, React, TypeScript, Tailwind CSS and Framer Motion provide the editor, project flows and timeline.
 - Three.js powers the device stage. The bridge synchronizes media, camera framing, studio lights and pose changes with the timeline.
 - Mediabunny packages browser-rendered frames as MP4. Project media is selected in the browser. Figma and repository links in the reference picker are project references.
+
+[Agent tools and examples](docs/agent-mcp.md)
 
 ## Third-party components
 
