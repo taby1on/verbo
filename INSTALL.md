@@ -2,7 +2,7 @@
 
 Open your Git repo in Codex and paste this message.
 
-> 请按 https://github.com/taby1on/verbo/blob/main/INSTALL.md 在当前项目里安装 Verbo。
+> Install Verbo in this project using https://github.com/taby1on/verbo/blob/main/INSTALL.md
 
 ## For the installing agent
 
@@ -12,7 +12,7 @@ Run the commands for the current platform from the user's repo. The installer re
 
 ```sh
 verbo_tmp="$(mktemp -d)" &&
-curl --fail --location --silent --show-error https://raw.githubusercontent.com/taby1on/verbo/mcp-v0.1.1/scripts/install.mjs --output "$verbo_tmp/install.mjs" &&
+curl --fail --location --silent --show-error https://raw.githubusercontent.com/taby1on/verbo/mcp-v0.1.2/scripts/install.mjs --output "$verbo_tmp/install.mjs" &&
 node "$verbo_tmp/install.mjs" --client codex
 ```
 
@@ -20,10 +20,10 @@ node "$verbo_tmp/install.mjs" --client codex
 
 ```powershell
 $verboInstaller = Join-Path ([System.IO.Path]::GetTempPath()) ("verbo-" + [guid]::NewGuid() + ".mjs")
-Invoke-WebRequest -ErrorAction Stop -Uri "https://raw.githubusercontent.com/taby1on/verbo/mcp-v0.1.1/scripts/install.mjs" -OutFile $verboInstaller
+Invoke-WebRequest -ErrorAction Stop -Uri "https://raw.githubusercontent.com/taby1on/verbo/mcp-v0.1.2/scripts/install.mjs" -OutFile $verboInstaller
 node $verboInstaller --client codex
 ```
 
-When the installer exits successfully, reply in the user's language and end the task.
+When the installer exits successfully, reply with this confirmation and end the task.
 
-> Verbo 已安装到当前 Codex 项目。
+> Verbo is installed in this Codex project.

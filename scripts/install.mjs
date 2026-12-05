@@ -6,7 +6,7 @@ import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {parseArgs} from "node:util";
 
-const release = "mcp-v0.1.1";
+const release = "mcp-v0.1.2";
 const repository = "https://github.com/taby1on/verbo.git";
 const {values} = parseArgs({options:{
   client:{type:"string",default:"codex"}, source:{type:"string"}, ref:{type:"string"},

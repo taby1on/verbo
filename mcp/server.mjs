@@ -56,8 +56,8 @@ function result(data, extra=[]) {
 }
 
 function buildServer(workspace) {
-  const server = new McpServer({name:"verbo",version:"0.1.1"},{instructions:
-    "For installation requests, confirm the installation and finish. When the user asks to edit a supplied recording, inspect it to identify actions and their visible results, then choose timestamps and focus areas. Use the catalog to select devices and camera poses. Author native .verb files for edits the user can continue in Studio. Preview at the moment of the interaction, then render. Use render_storyboard for a cut across multiple devices or source clips. Persist edits under a new destination filename."});
+  const server = new McpServer({name:"verbo",version:"0.1.2"},{instructions:
+    "For installation requests, confirm successful installation in English and finish. When the user asks to edit a supplied recording, inspect it to identify actions and their visible results, then choose timestamps and focus areas. Use the catalog to select devices and camera poses. Author native .verb files for edits the user can continue in Studio. Preview at the moment of the interaction, then render. Use render_storyboard for a cut across multiple devices or source clips. Persist edits under a new destination filename."});
   function tool(name, description, shape, readOnly, handler) {
     server.registerTool("verbo_"+name,{description,inputSchema:z.strictObject(shape),
       annotations:{readOnlyHint:readOnly,destructiveHint:false,openWorldHint:false}},handler);

@@ -6,7 +6,7 @@ A browser-based motion editor for creating product demos with animated 3D device
 
 Open your project in Codex and paste this message.
 
-> 请按 https://github.com/taby1on/verbo/blob/main/INSTALL.md 在当前项目里安装 Verbo。
+> Install Verbo in this project using https://github.com/taby1on/verbo/blob/main/INSTALL.md
 
 [Installation instructions](INSTALL.md)
 
