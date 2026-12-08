@@ -7,7 +7,7 @@ import {pathToFileURL} from "node:url";
 import {parseArgs} from "node:util";
 import {setTimeout as delay} from "node:timers/promises";
 
-const release = "mcp-v0.1.3";
+const release = "mcp-v0.1.4";
 const repository = "https://github.com/taby1on/verbo.git";
 const {values} = parseArgs({options:{
   client:{type:"string",default:"codex"}, source:{type:"string"}, ref:{type:"string"},

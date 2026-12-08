@@ -12,7 +12,7 @@ Run the commands for the current platform from the user's repo. The installer re
 
 ```sh
 verbo_tmp="$(mktemp -d)" &&
-curl --fail --location --silent --show-error https://raw.githubusercontent.com/taby1on/verbo/mcp-v0.1.3/scripts/install.mjs --output "$verbo_tmp/install.mjs" &&
+curl --fail --location --silent --show-error https://raw.githubusercontent.com/taby1on/verbo/mcp-v0.1.4/scripts/install.mjs --output "$verbo_tmp/install.mjs" &&
 node "$verbo_tmp/install.mjs" --client codex
 ```
 
@@ -20,7 +20,7 @@ node "$verbo_tmp/install.mjs" --client codex
 
 ```powershell
 $verboInstaller = Join-Path ([System.IO.Path]::GetTempPath()) ("verbo-" + [guid]::NewGuid() + ".mjs")
-Invoke-WebRequest -ErrorAction Stop -Uri "https://raw.githubusercontent.com/taby1on/verbo/mcp-v0.1.3/scripts/install.mjs" -OutFile $verboInstaller
+Invoke-WebRequest -ErrorAction Stop -Uri "https://raw.githubusercontent.com/taby1on/verbo/mcp-v0.1.4/scripts/install.mjs" -OutFile $verboInstaller
 node $verboInstaller --client codex
 ```
 
