@@ -1,4 +1,5 @@
 "use client";
+import {loadDeviceCatalog} from "./device-catalog";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {ensureStarterProject,listProjects,newProject,readProject,renameProject,setActiveProject,writeProject,type Project,type ProjectSummary} from "./project";
 
@@ -27,6 +28,8 @@ export function useProjectLibrary() {
     bootstrap.current??=(async()=>{
       let current=await readProject();
       if(!current){
+        const {defaultDevice}=await loadDeviceCatalog();
+        fallback.current={...fallback.current,device:defaultDevice};
         await ensureStarterProject(fallback.current);
         current=await readProject();
         if(!current)throw Error("Project not found");

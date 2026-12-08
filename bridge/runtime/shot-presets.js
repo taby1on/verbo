@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {applyCustomCamera} from './custom-presets.js?v=e1dc302ac941';
 
 // Reference order is the supplied 4 × 4 contact sheet, read left-to-right.
 // Regions are fractions of the phone's width/height, relative to its centre.
@@ -138,32 +139,22 @@ function roundedRectangle(width,height,radius,z,cx=0,cy=0) {
   return points;
 }
 
-/** A neutral 3D phone diagram rendered by the exact same camera preset math. */
+/** Project an iPhone outline using the same framing as the stage. */
 export function createShotThumbnail(presetValue,{width=200,height=148}={}) {
+  const custom=presetValue?.camera;
   const preset=getShotPreset(presetValue),camera=new THREE.PerspectiveCamera(34,width/height,.001,10);
   const bounds=new THREE.Box3(new THREE.Vector3(-.24,-.5,-.018),new THREE.Vector3(.24,.5,.018));
   const viewport={width,height};const safe=configureCameraViewport(camera,viewport);
-  const pose=poseCamera(camera,bounds,preset,{},safe);
+  if(custom)applyCustomCamera({camera,bounds,controls:{target:new THREE.Vector3()}},custom);
+  else poseCamera(camera,bounds,preset,{},safe);
   const project=point=>{const p=point.clone().project(camera);return [(p.x+1)*width/2,(1-p.y)*height/2];};
   const path=points=>'M'+points.map(point=>project(point).map(v=>v.toFixed(2)).join(',')).join('L')+'Z';
   const outer=roundedRectangle(.48,1,.065,.018);
   const back=outer.map(point=>new THREE.Vector3(point.x,point.y,-.018));
-  const screen=roundedRectangle(.447,.969,.054,.019);
-  const sides=[];
-  for(let i=0;i<outer.length;i++){
-    const j=(i+1)%outer.length,a=outer[i],b=outer[j],edge=b.clone().sub(a);
-    const normal=new THREE.Vector3(edge.y,-edge.x,0).normalize();
-    if(normal.dot(pose.direction)<=0)continue;
-    const face=[back[i],back[j],outer[j],outer[i]];
-    const light=clamp(.45+normal.dot(new THREE.Vector3(-.5,.7,.5).normalize())*.25,.22,.82);
-    const tone=Math.round(light*255);
-    sides.push(`<path d="${path(face)}" fill="rgb(${tone},${tone+2},${tone+4})" stroke="#808991" stroke-width=".4"/>`);
-  }
   const notch=roundedRectangle(.135,.026,.012,.020,0,.453);
-  const bar=roundedRectangle(.135,.009,.004,.020,0,-.462);
-  const frame=pose.direction.z>=0
-    ? `${sides.join('')}<path d="${path(outer)}" fill="url(#rim)" stroke="#bac1c8" stroke-width="1.15"/><path d="${path(screen)}" fill="url(#screen)" stroke="#555d65" stroke-width=".7"/><path d="${path(notch)}" fill="#090b0e"/><path d="${path(bar)}" fill="#f7f9fa"/>`
-    : `${sides.join('')}<path d="${path(back)}" fill="url(#rim)" stroke="#b7bfc6" stroke-width="1.1"/>`;
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><title>${escaped(preset.label)}</title><desc>${escaped(preset.description)}</desc><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#292e34"/><stop offset="1" stop-color="#12161b"/></linearGradient><linearGradient id="rim" x2=".8" y2="1"><stop stop-color="#d2d7dc"/><stop offset=".45" stop-color="#8e979f"/><stop offset="1" stop-color="#c3cbd2"/></linearGradient><linearGradient id="screen" x2=".75" y2="1"><stop stop-color="#a2a8ad"/><stop offset=".55" stop-color="#737a82"/><stop offset="1" stop-color="#4a535e"/></linearGradient><clipPath id="card"><rect width="${width}" height="${height}" rx="13"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="url(#bg)"/>${frame}</g></svg>`;
+  const bar=roundedRectangle(.14,.01,.005,.020,0,-.475);
+  const front=camera.position.z>=0;
+  const label=custom?presetValue.name:preset.label;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><title>${escaped(label)}</title><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#292929"/><stop offset="1" stop-color="#141414"/></linearGradient><linearGradient id="screen" x2=".75" y2="1"><stop stop-color="#a3a3a3"/><stop offset="1" stop-color="#525252"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#bg)"/><path d="${path(front?back:outer)}" fill="#656565" stroke="#939393"/><path d="${path(front?outer:back)}" fill="url(#screen)" stroke="#c1c1c1" stroke-width="1.8"/>${front?`<path d="${path(notch)}" fill="#080808"/><path d="${path(bar)}" fill="#fafafa"/>`:''}</svg>`;
   return 'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg);
 }

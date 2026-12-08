@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import PhoneStage, {type PhoneStageHandle, type StageView} from "../bridge/PhoneStage";
-import { Inspector, Timeline, POSES, frameTime, timelineDuration, makePosePatch, type Tab } from "./Panels";
+import { Inspector, Timeline, frameTime, timelineDuration, makePosePatch, type Tab } from "./Panels";
 import { Header, Rail, Icon, PreviewHeader, type Layer, type Anchor } from "./Chrome";
-import { ShotThumbnails, type ShotImages } from "./ShotThumbnails";
 import { StudioFlows, type ExportFormat } from "./Flows";
 import { ProjectHome } from "./ProjectHome";
+import {loadDeviceCatalog} from "./device-catalog";
 import { useLocale } from "./i18n";
 import { useProjectLibrary } from "./useProjectLibrary";
 import { stageAppearance } from "./stage-appearance";
@@ -37,11 +37,10 @@ export default function Studio(){
   const [home,setHome]=useState(true),[tab,setTab]=useState<Tab>("pose"),[layer,setLayer]=useState<Layer>("device");
   const [time,setTime]=useState(1), [playing,setPlaying]=useState(false), [loop,setLoop]=useState(false);
   const [kind,setKind]=useState<Popup>(null),[anchor,setAnchor]=useState<Anchor>(),[tool,setTool]=useState<Tool>("pointer"),[zoom,setZoom]=useState("适合");
-  const [stageReady,setStageReady]=useState(false),[stageError,setStageError]=useState(""),[notice,setNotice]=useState("");
+  const [stageReady,setStageReady]=useState(false),[notice,setNotice]=useState("");
   const [box,setBox]=useState([1,1]),[immersive,setImmersive]=useState(false);
   const area=useRef<HTMLDivElement>(null), viewport=useRef<HTMLElement>(null),stage=useRef<PhoneStageHandle>(null),exporting=useRef(false);
   const timeRef=useRef(1);
-  const [shotImages,setShotImages]=useState<ShotImages>({});
   const media=useMedia(p.media),duration=timelineDuration(p.frames),t=Math.min(duration,time),sample=atTime(p.frames,t,p.aspect),index=sample.index,f=p.frames[index];
   const [w,h]=sizes[p.aspect], ratio=w/h, fitWidth=Math.max(1,Math.min(box[0],box[1]*ratio)), factor=zoom==="适合"?1:parseInt(zoom,10)/100;
   const outputSize=renderDimensions(p.aspect,p.renderOptions.resolution);
@@ -102,7 +101,7 @@ export default function Studio(){
   async function openProject(load:()=>Promise<Project|undefined>){
     try{
       if(!await library.enterProject(load))return;
-      setPlaying(false);setStageReady(false);setStageError("");setShotImages({});
+      setPlaying(false);setStageReady(false);
       setTab("pose");setLayer("device");setKind(null);setTool("pointer");setZoom("适合");
       setHome(false);history.replaceState(null,"","#workspace");
     }catch(error){notify(errorText(error,tr("无法打开工程","Couldn’t open the project")));}
@@ -112,10 +111,10 @@ export default function Studio(){
     const names=new Set(library.projects.map(item=>item.name));
     let name=base;
     for(let n=2;names.has(name);n++)name=base+" "+n;
-    return openProject(async()=>newProject(name));
+    return openProject(async()=>newProject(name,(await loadDeviceCatalog()).defaultDevice));
   }
   function importVerb(file:File){
-    return openProject(async()=>{const {readVerb}=await import("./verb");return readVerb(file);});
+    return openProject(async()=>{const {readVerb}=await import("./verb");return readVerb(file,{allowMissingDevice:true});});
   }
   const [agentLink,setAgentLink]=useState("");
   const handledLink=useRef("");
@@ -130,7 +129,7 @@ export default function Studio(){
     handledLink.current=agentLink;
     void openProject(async()=>{
       const [{readAgentProject},{readVerb}]=await Promise.all([import("./agent-project"),import("./verb")]);
-      return readVerb(await readAgentProject(agentLink));
+      return readVerb(await readAgentProject(agentLink),{allowMissingDevice:true});
     });
   }
   useEffect(()=>{
@@ -154,7 +153,7 @@ export default function Studio(){
   }
   async function upload(file:File){
     if(!/^(image|video)\//.test(file.type))throw new Error(tr("请选择图片或视频文件","Choose an image or video file"));
-    setStageReady(false);setStageError("");patch({media:file});setHome(false);setPlaying(false);setKind(null);setLayer("screen");
+    setStageReady(false);patch({media:file});setHome(false);setPlaying(false);setKind(null);setLayer("screen");
   }
   async function importProject(type:"figma"|"github",url:string){
     const u=new URL(url);
@@ -179,7 +178,7 @@ export default function Studio(){
       }
     }finally{exporting.current=false;}
   }
-  const commonFlow=<StudioFlows kind={kind} onClose={()=>{if(!exporting.current)setKind(null)}} model={p.device} color={p.color} onDevice={(device,color)=>{if(device!==p.device)setStageReady(false);setStageError("");patch({device,color});setLayer("device");setTab("pose");}}
+  const commonFlow=<StudioFlows kind={kind} onClose={()=>{if(!exporting.current)setKind(null)}} model={p.device} color={p.color} onDevice={(device,color)=>{if(device!==p.device)setStageReady(false);patch({device,color});setLayer("device");setTab("pose");}}
     onUpload={upload} onApplySample={()=>{if(p.media)setStageReady(false);patch({media:null});setHome(false);setKind(null);}}
     onImportProject={importProject} onExport={doExport} shot={index} time={t} width={outputSize[0]} height={outputSize[1]} projectName={p.name} renderOptions={p.renderOptions} onRenderOptions={renderOptions=>patch({renderOptions})}
     asset={{name:p.media?.name??"After Hours.jpg",detail:media.detail,preview:p.media?.type.startsWith("video/")?undefined:media.url}} anchor={anchor}/>;
@@ -194,11 +193,10 @@ export default function Studio(){
           <PreviewHeader outputSize={outputSize} fps={p.renderOptions.fps} name={p.name} saved={saved} aspect={p.aspect} zoom={zoom} onZoom={setZoom}/>
           <div className="preview-well"><div className="preview-available" ref={area}>
             <div className="render-mat" style={{width:fitWidth*factor,height:fitWidth/ratio*factor}}>
-              <PhoneStage ref={stage} modelId={p.device} media={p.media??"/scenes/poster.jpg"} shotId={sample.shotId} view={sample.view}
+              {library.ready && p.device && <PhoneStage ref={stage} modelId={p.device} media={p.media??"/scenes/poster.jpg"} shotId={sample.shotId} view={sample.view}
                 fold={sample.fold} {...stageAppearance(p)}
                 mediaTime={t} playing={playing} interaction={tool==="pointer"?"none":tool}
-                onReady={()=>{setStageReady(true);setStageError("")}} onError={setStageError} onViewChange={stageViewChanged}/>
-              {!stageReady&&!p.media&&!stageError&&<img className="render-loading" alt="" src={"/scenes/"+POSES[f.pose].key+".jpg"}/>}
+                onReady={()=>setStageReady(true)} onError={()=>setStageReady(false)} onViewChange={stageViewChanged}/>}
             </div>
           </div></div>
           <div className="stage-tools"><button type="button" className="tools-circle" onClick={play} title={playing?tr("暂停","Pause"):tr("播放","Play")} aria-label={playing?tr("暂停预览","Pause preview"):tr("播放预览","Play preview")}>{playing?<span className="pause-mark"/>:<Icon name="stage-img1" size={16}/>}</button>
@@ -209,10 +207,9 @@ export default function Studio(){
         </section>
         <Inspector modelId={p.device} frame={f} index={index} last={index===p.frames.length-1} scene={p.scene} onScene={scene=>patch({scene})} tab={tab} onTab={setTab} aspect={p.aspect} onAspect={aspect=>patch({aspect})}
           onFrame={changeFrame} onPose={pose=>changeFrame(makePosePatch(pose))} fold={p.device==="iphoneduo"?f.fold??1:undefined} onFold={fold=>changeFrame({fold})}/>
-        <Timeline fps={p.renderOptions.fps} modelId={p.device} frames={p.frames.map(k=>shotImages[k.id]?{...k,thumbnail:shotImages[k.id]}:k)} index={index} time={t} playing={playing} loop={loop} onSelect={select} onSeek={seek} onPlay={play} onLoop={()=>setLoop(!loop)} onAdd={addFrame}/>
+        <Timeline fps={p.renderOptions.fps} modelId={p.device} aspect={p.aspect} frames={p.frames} index={index} time={t} playing={playing} loop={loop} onSelect={select} onSeek={seek} onPlay={play} onLoop={()=>setLoop(!loop)} onAdd={addFrame}/>
       </main>
     </div>}
-    {!home&&<ShotThumbnails project={p} onImages={setShotImages}/>}
     {hostedLink && handledLink.current!==agentLink && <button type="button" className="studio-notice agent-import"
       disabled={!library.ready||library.busy} onClick={importAgentLink}>
       {tr("在编辑器中打开本机工程","Open local project in the editor")}

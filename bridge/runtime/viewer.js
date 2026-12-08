@@ -5,10 +5,10 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {createDuoFoldController} from './duo-fold.js?v=ef5a7ad43644';
 import {loadLegacyDuo} from './legacy-duo.js?v=29a463d905ce';
 import {createDuoOpeningController} from './duo-opening.js?v=c4866adacb4d';
-import {SHOT_PRESETS,getShotPreset,applyShotPreset,createShotThumbnail,configureCameraViewport} from './shot-presets.js?v=c192c30fc985';
+import {SHOT_PRESETS,getShotPreset,applyShotPreset,createShotThumbnail,configureCameraViewport} from './shot-presets.js?v=a4e86f9fab2c';
 import {STUDIO_BACKGROUNDS,createStudioBackground} from './studio-background.js?v=a9fc416a07ff';
-import {createCustomShotUI} from './custom-shot-ui.js?v=cec324e46a04';
-import {captureCustomCamera,applyCustomCamera} from './custom-presets.js?v=24a53521379e';
+import {createCustomShotUI} from './custom-shot-ui.js?v=512bb1aa6514';
+import {captureCustomCamera,applyCustomCamera} from './custom-presets.js?v=e1dc302ac941';
 import {createLookController} from './look-controls.js?v=342a676a6df4';
 import {createShotTransition} from './shot-transition.js?v=motion-r1';
 import {createTransitionUI} from './transition-ui.js?v=motion-r1';
@@ -29,7 +29,6 @@ const originalSlots = [];
 const meshInventory = [];
 let renderer, controls, camera, scene, model, modelBounds, modelFitBounds, fullSize, currentGLTF, modelExtras, foldController, openingShot, studio, look, shotLibrary, shotTransition, transitionUI, glass, lighting, lightingUI;
 let catalog=[],requestedEntry=null,currentAssetId=null,modelLoadVersion=0,modelLoadController=null,screenTarget='all';
-const fallbackEntry={id:'iphone17pro',name:'iPhone 17 Pro',model:'./assets/iphone17pro/phone.glb',metadata:'./assets/iphone17pro/phone-asset.json'};
 let front = new THREE.Vector3(0, 0, 1), up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3(1, 0, 0);
 let activeShot = 'full';
 let compactStoryboard=window.innerWidth<=760;
@@ -230,22 +229,9 @@ function cameraRoll() {
   return THREE.MathUtils.radToDeg(Math.atan2(direction.dot(new THREE.Vector3().crossVectors(reference,actual)),reference.dot(actual)));
 }
 
-function captureCustomThumbnail() {
-  if(!renderer||renderer.getContext().isContextLost())throw new Error('当前画面暂不可截图，请重新载入模型。');
-  // Copy synchronously after rendering; the WebGL buffer may clear next tick.
-  renderer.render(scene,camera);
-  const source=renderer.domElement,pixelRatio=renderer.getPixelRatio(),v=shotViewport();
-  const width=Math.max(1,v.width-v.leftInset-v.rightInset),height=Math.max(1,v.height-v.topInset-v.bottomInset);
-  const canvas=document.createElement('canvas');canvas.width=320;canvas.height=237;
-  const ctx=canvas.getContext('2d');ctx.fillStyle=studio.snapshot().color;ctx.fillRect(0,0,canvas.width,canvas.height);
-  const scale=Math.min(canvas.width/width,canvas.height/height),w=width*scale,h=height*scale;
-  ctx.drawImage(source,v.leftInset*pixelRatio,v.topInset*pixelRatio,width*pixelRatio,height*pixelRatio,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
-  return canvas.toDataURL('image/jpeg',.78);
-}
-
-function captureCustomScene({thumbnail=false}={}) {
+function captureCustomScene() {
   if(!model||!diagnostics.glbLoaded)throw new Error('请等待模型载入后再保存。');
-  return {camera:captureCustomCamera(customCameraContext()),roll:cameraRoll(),activeShot,look:look.snapshot(),background:studio.snapshot().id,backgroundColor:studio.snapshot().color,foldProgress:foldController?.available?foldController.snapshot().progress:null,modelId:currentAssetId,thumbnail:thumbnail?captureCustomThumbnail():null};
+  return {camera:captureCustomCamera(customCameraContext()),roll:cameraRoll(),activeShot,look:look.snapshot(),background:studio.snapshot().id,backgroundColor:studio.snapshot().color,foldProgress:foldController?.available?foldController.snapshot().progress:null,modelId:currentAssetId,thumbnail:null};
 }
 
 function applyCustomScene(preset,{draft=false}={}) {
@@ -668,16 +654,17 @@ async function loadModel(entry) {
   }
 }
 async function readCatalog() {
-  try{
-    const response=await fetch('./catalog.json',{cache:'no-cache'});if(!response.ok)return [fallbackEntry];
-    const value=await response.json();const rows=Array.isArray(value)?value:value.models;
-    const entries=(Array.isArray(rows)?rows:[]).filter(entry=>entry&&typeof entry.id==='string'&&entry.id&&typeof entry.name==='string'&&typeof entry.model==='string').map(entry=>({id:entry.id,name:entry.name,model:entry.model,metadata:typeof entry.metadata==='string'?entry.metadata:null,format:typeof entry.format==='string'?entry.format:'glb'}));
-    const unique=[...new Map(entries.map(entry=>[entry.id,entry])).values()];return unique.length?unique:[fallbackEntry];
-  }catch{return [fallbackEntry];}
+  const response=await fetch('./catalog.json',{cache:'no-store'});
+  if(!response.ok) throw Error('Could not load the device catalog.');
+  const catalog=await response.json();
+  if(catalog.schemaVersion!==2 || !Array.isArray(catalog.models) || !catalog.models.length) {
+    throw Error('Rebuild the installed iPhone model library.');
+  }
+  return catalog;
 }
 function wireUI() {
   const closeDrawer=()=>{if(window.innerWidth<=760){$('storyboard-panel').hidden=true;$('shot-panel-toggle').setAttribute('aria-expanded','false');}};
-  shotLibrary=createCustomShotUI({builtins:SHOT_PRESETS,builtinThumbnail:createShotThumbnail,isReady:()=>!!model&&diagnostics.glbLoaded,capture:captureCustomScene,apply:(preset,options={})=>{if(options.animate)requestShot(preset.id);else applyCustomScene(preset,options);},applyBuiltin:requestShot,onBeginEdit:stopForCustom,onCameraInput:adjustCustomCamera,onLookInput:values=>{stopForCustom();look.set(values);activeShot=null;},onDirty:()=>{activeShot=null;},onRender:()=>{shotButtons=[...document.querySelectorAll('#shot-grid [data-shot]')];refreshTransitionChoices();},closeDrawer});
+  shotLibrary=createCustomShotUI({builtins:SHOT_PRESETS,shotThumbnail:createShotThumbnail,isReady:()=>!!model&&diagnostics.glbLoaded,capture:captureCustomScene,apply:(preset,options={})=>{if(options.animate)requestShot(preset.id);else applyCustomScene(preset,options);},applyBuiltin:requestShot,onBeginEdit:stopForCustom,onCameraInput:adjustCustomCamera,onLookInput:values=>{stopForCustom();look.set(values);activeShot=null;},onDirty:()=>{activeShot=null;},onRender:()=>{shotButtons=[...document.querySelectorAll('#shot-grid [data-shot]')];refreshTransitionChoices();},closeDrawer});
   transitionUI=createTransitionUI({onSeek:progress=>shotTransition?.seek(progress),onPlay:()=>{if(!shotTransition)return;const s=shotTransition.snapshot();if(s.playing)shotTransition.pause();else if(!s.active&&s.hasPair)requestShot($('transition-to').value);else shotTransition.play();},onReplay:()=>shotTransition?.replay(),onConfigure:config=>shotTransition?.configure(config),onPair:({fromId,toId})=>{closeDrawer();requestShot(toId,{fromId});},onSettings:()=>{$('storyboard-panel').hidden=false;$('shot-panel-toggle').setAttribute('aria-expanded','true');resize();}});refreshTransitionChoices();
   const backgroundGroup=$('studio-backgrounds');
   for(const background of STUDIO_BACKGROUNDS){
@@ -725,10 +712,23 @@ async function initialize() {
     studio.set('gray');resize();window.addEventListener('resize',resize);
     renderer.setAnimationLoop(()=>{try{controls.update();updateCameraFrustum();renderer.render(scene,camera);if(model&&diagnostics.glbLoaded&&!renderer.getContext().isContextLost()){diagnostics.renderedFrames++;diagnostics.lastRenderedAt=performance.now();diagnostics.phase='rendering';}}catch(error){renderer.setAnimationLoop(null);showError('模型渲染发生错误。',error?.message||String(error));}});
     renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();modelLoadVersion++;modelLoadController?.abort();showError('WebGL 上下文已丢失，请重新载入查看器。');});
-    catalog=await readCatalog();modelSelect.replaceChildren(...catalog.map(entry=>new Option(entry.name,entry.id)));modelSelect.disabled=false;
-    const requested=new URLSearchParams(location.search).get('model');const initial=catalog.find(entry=>entry.id===requested)||catalog.find(entry=>entry.id==='iphoneair')||catalog[0];
-    await loadModel(initial);
     window.addEventListener('beforeunload',()=>{modelLoadVersion++;modelLoadController?.abort();clearModel();shotLibrary.dispose();transitionUI.dispose();lightingUI.dispose();lighting.dispose();look.dispose();glass.dispose();studio.dispose();environmentTarget.dispose();controls.dispose();renderer.dispose();});
+    let prepared;
+    try {
+      prepared=await readCatalog();
+    } catch(error) {
+      showError('设备模型列表读取失败。', error.message);
+      return;
+    }
+    catalog=prepared.models;
+    modelSelect.replaceChildren(...catalog.map(entry=>new Option(entry.name,entry.id)));modelSelect.disabled=false;
+    const requested=new URLSearchParams(location.search).get('model') ?? prepared.defaultDevice;
+    const initial=catalog.find(entry=>entry.id===requested);
+    if(!initial) {
+      showError('当前工作室没有此工程使用的设备模型。', requested);
+      return;
+    }
+    await loadModel(initial);
   }catch(error){showError('模型查看器暂时无法启动。',error?.message||String(error));}
 }
 

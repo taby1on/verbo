@@ -3,8 +3,7 @@ import {createWriteStream} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {pipeline} from "node:stream/promises";
-import {phones} from "../bridge/phones.mjs";
-import {tablets} from "../bridge/tablets.mjs";
+import {catalogVersion, defaultDevice, libraryDirectory, readLibraryCatalog} from "../bridge/model-library.mjs";
 import {CANVAS_SIZES, CURVES, DEFAULT_FRAMES, DEFAULT_RENDER_OPTIONS, DEFAULT_SCENE, FRAME_RATES,
   PALETTES, POSES, QUALITIES, RESOLUTIONS, makePosePatch} from "../shared/editor-presets.mjs";
 import {decodeVerbHeader, encodeVerbHeader, VERB_HEADER_SIZE} from "../shared/verb-header.mjs";
@@ -22,10 +21,16 @@ export function screenMediaType(filename) {
   return extensions[path.extname(filename).toLowerCase()];
 }
 async function devices() {
-  let models;
-  try { models=JSON.parse(await fs.readFile(catalogFile,"utf8")).models; }
-  catch (e) { if(e.code!=="ENOENT")throw e; models=[...phones,...tablets]; }
-  return models.map(({id,name})=>({id,name}));
+  let catalog;
+  try {
+    catalog=JSON.parse(await fs.readFile(catalogFile,"utf8"));
+    if(catalog.schemaVersion!==catalogVersion || !Array.isArray(catalog.models) || !catalog.models.length)
+      throw Error("The staged device catalog is outdated or empty. Run npm run build to prepare the installed iPhone models.");
+  } catch(error) {
+    if(error.code!=="ENOENT") throw error;
+    catalog=await readLibraryCatalog(await libraryDirectory());
+  }
+  return catalog.models.map(({id,name})=>({id,name}));
 }
 export async function getCatalog() {
   return {
@@ -147,8 +152,9 @@ async function publish(destination,manifest,input,mediaOffset) {
 
 async function editedDoc(previous, patch, media) {
   const frames=patch.frames===undefined?(previous?.frames??DEFAULT_FRAMES):authorFrames(patch.frames);
-  const device=patch.device??previous?.device??"iphoneair";
-  if(!(await devices()).some(d=>d.id===device))throw Error("Unknown device: "+device+". List the device catalog.");
+  const installed=await devices();
+  const device=patch.device??previous?.device??defaultDevice(installed);
+  if(!installed.some(d=>d.id===device))throw Error("Unknown device: "+device+". List the device catalog.");
   const scene={...(previous?.scene??DEFAULT_SCENE),...patch.scene};
   const settings=options({...DEFAULT_RENDER_OPTIONS,...previous?.renderOptions},patch.renderOptions);
   const visualChange=["aspect","device","color","scene","frames","mediaPath"].some(k=>patch[k]!==undefined);

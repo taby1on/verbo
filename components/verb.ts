@@ -1,3 +1,4 @@
+import {loadDeviceCatalog} from "./device-catalog";
 import type { Project, Key } from "./project";
 import { normalizeRenderOptions } from "./render-options";
 
@@ -29,12 +30,7 @@ export async function createVerb(p: Project): Promise<Blob> {
 }
 
 async function ensureAvailableDevice(device: string) {
-  let models: unknown;
-  try {
-    const response = await fetch("/phone-stage/catalog.json");
-    if (response.ok) models = (await response.json()).models;
-  } catch { /* A network error and a missing catalog share the same recovery path. */ }
-  if (!Array.isArray(models)) throw new Error("Could not load the device catalog.");
+  const {models}=await loadDeviceCatalog();
   if (!models.some(entry => entry?.id === device)) {
     throw new Error("This project uses a device that is unavailable in this studio.");
   }
@@ -73,18 +69,18 @@ async function verifyScreen(file: File) {
   finally { URL.revokeObjectURL(url); }
 }
 
-export async function readVerb(file: File): Promise<Project> {
+export async function readVerb(file: File, {allowMissingDevice = false} = {}): Promise<Project> {
   const header = new Uint8Array(await file.slice(0, VERB_HEADER_SIZE).arrayBuffer());
   const start = VERB_HEADER_SIZE + decodeVerbHeader(header,file.size);
   const doc = parseVerbManifest(await file.slice(VERB_HEADER_SIZE,start).text(),file.size-start);
-  const {media,source,thumbnail}=doc;
+  const {media,source}=doc;
   const screen = new File([file.slice(start)], media.name, {type:media.type,lastModified:media.lastModified});
-  await ensureAvailableDevice(doc.device);
+  if (!allowMissingDevice) await ensureAvailableDevice(doc.device);
   await verifyScreen(screen);
   return {
     version: 1, id: crypto.randomUUID(), updatedAt: Date.now(), name: doc.name.trim(),
     device: doc.device, color: doc.color, aspect: doc.aspect, frames: doc.frames.map(frameData),
     scene: doc.scene, renderOptions: normalizeRenderOptions(doc.renderOptions),
-    thumbnail, source, media: screen,
+    source, media: screen,
   };
 }

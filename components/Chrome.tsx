@@ -11,7 +11,7 @@ export function Icon({name,size=17}: {name:string; size?:number}) {
 export type Anchor={left:number;top:number;right:number;bottom:number};
 export const anchorOf=(el:HTMLElement):Anchor=>{const {left,top,right,bottom}=el.getBoundingClientRect();return {left,top,right,bottom};};
 export type Layer="device"|"screen"|"environment";
-export const deviceLabels: Record<string,string>={iphoneair:"Air",iphone18pro:"18 Pro",iphone18promax:"18 Pro Max",iphoneduo:"Duo",iphone17:"17",iphone17pro:"17 Pro",iphone17promax:"17 Pro Max",ipadpro11:"Pro 11″",ipadpro13:"Pro 13″",ipadmini:"mini"};
+export const deviceLabels: Record<string,string>={iphoneair:"Air",iphone18pro:"18 Pro",iphone18promax:"18 Pro Max",iphoneduo:"Duo",iphone17:"17",iphone17e:"17e",iphone17pro:"17 Pro",iphone17promax:"17 Pro Max",ipadpro11:"Pro 11″",ipadpro13:"Pro 13″",ipadmini:"mini"};
 export function Header({workspace,onHome,onWork,onExport}:{workspace:boolean;onHome:()=>void;onWork:()=>void;onExport:(a:Anchor)=>void}){
   const [hover,setHover]=useState("");const reduce=useReducedMotion();
   const {t,locale} = useLocale();

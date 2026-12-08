@@ -31,7 +31,7 @@ With the bundled sample image, an agent can run the following sequence immediate
 {
   "destination": "demo/intro.verb",
   "name": "Product intro",
-  "device": "iphoneair",
+  "device": "iphone17promax",
   "aspect": "16:9",
   "frames": [
     { "pose": "front", "duration": 1.2, "ease": "smooth" },
@@ -49,11 +49,11 @@ To revise an existing project, call `verbo_inspect_project` with its `source`, t
 
 You can ask either agent in natural language.
 
-> 用 Verbo 把工作区里的 screen.mp4 做成一个可编辑的 iPhone Air 演示。先展示全机，再推近界面上的确认按钮。给我看确认按钮那一帧，最后给我能继续编辑的工程链接。
+> 用 Verbo 把工作区里的 screen.mp4 做成一个可编辑的 iPhone 17 Pro Max 演示。先展示全机，再推近界面上的确认按钮。给我看确认按钮那一帧，最后给我能继续编辑的工程链接。
 
 ## Multi-device cuts
 
-Use `verbo_render_storyboard` when a sequence needs multiple source clips or device models. Pass an array of `shots`. Each shot has a device `model`, a workspace-local `clip`, source `start` and `end` in seconds, and its output `duration`. Camera `views` use normalized time `t` from 0 to 1. A single view at `t: 0` holds a static camera. The output is an MP4. Native editable projects use one device and screen source per project.
+Use `verbo_render_storyboard` when a sequence needs multiple source clips or device models. Pass an array of `shots`. Each shot has a device `model`, a workspace-local `clip`, source `start` and `end` in seconds, and its output `duration`. Camera `views` use normalized time `t` from 0 to 1. A single view at `t: 0` holds a static camera. The output is an MP4. Use IDs returned by `verbo_catalog` to select a different installed iPhone for any shot. Native editable projects use one device and screen source per project.
 
 ```json
 {
@@ -61,8 +61,8 @@ Use `verbo_render_storyboard` when a sequence needs multiple source clips or dev
   "resolution": 1080,
   "fps": 30,
   "shots": [
-    { "model": "iphoneair", "clip": "screen.mp4", "start": 0, "end": 2, "duration": 2, "views": [{ "t": 0 }] },
-    { "model": "iphone17pro", "clip": "screen.mp4", "start": 2, "end": 4, "duration": 2,
+    { "model": "iphone17promax", "clip": "screen.mp4", "start": 0, "end": 2, "duration": 2, "views": [{ "t": 0 }] },
+    { "model": "iphone17promax", "clip": "screen.mp4", "start": 2, "end": 4, "duration": 2,
       "views": [{ "t": 0, "scale": 1 }, { "t": 1, "scale": 1.45, "offset": [0.5, 0.6] }] }
   ]
 }

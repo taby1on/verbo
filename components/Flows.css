@@ -12,7 +12,7 @@
 .of-recent-title h1 {margin:0;font-size:21px;font-weight:500;line-height:36px;color:#f5f4f1;}
 .of-recent .of-project {display:grid;grid-template-columns:58.65% minmax(0,1fr);gap:4.32%;margin-top:26px;}
 .of-cover {position:relative;border-radius:8px!important;overflow:hidden;aspect-ratio:16/9;}
-.of-cover>img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.of-cover>img,.of-cover>svg {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;}
 .of-project-details {align-self:center;margin-top:-14px;margin-right:22px;}
 .of-project-details h2 {font-size:24px;line-height:31px;margin:0;color:#f4f2ed;font-weight:500;padding-bottom:24px;border-bottom:1px solid #2a2b2e;}
 .of-project-details dl {display:grid;grid-template-columns:min(119px,40%) 1fr;row-gap:12px;margin:18px 0 39px;font-size:12px;line-height:18px;}
@@ -102,7 +102,6 @@
 .of-home-actions .of-import-project {background:#e2dfd8;color:#201f1b;font-weight:500;}
 .of-import-project img {filter:brightness(.18);}
 .of-cover {width:100%;background:#202123!important;}
-.of-cover>img {object-fit:contain;}
 .of-project-details h2 {overflow-wrap:anywhere;}
 .of-library {margin-top:clamp(36px,7vh,72px);}
 .of-library h2 {margin:0 0 14px;font-size:17px;font-weight:500;}
@@ -110,7 +109,8 @@
 .of-library-row {min-height:72px;display:flex;align-items:center;gap:20px;border-bottom:1px solid #292a2c;}
 .of-home .of-row-open {flex:1;min-width:0;text-align:left;display:flex;align-items:center;gap:14px;padding:7px 0;}
 .of-row-open span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;}
-.of-row-thumb {width:74px;height:44px;object-fit:contain;border-radius:5px;background:#202123;flex:none;}
+.of-row-thumb {display:block;width:74px;height:44px;overflow:hidden;border-radius:5px;background:#202123;flex:none;}
+.of-row-thumb>img,.of-row-thumb>svg {display:block;width:100%;height:100%;object-fit:contain;}
 .of-row-date {margin-left:auto;color:#a1a2a4;font-size:12px;white-space:nowrap;}
 .of-home .of-row-rename,.of-rename-form button {color:#d0ceca;padding:7px 10px;border-radius:6px;}
 .of-row-rename:hover,.of-rename-form button:hover {background:#292a2c;}

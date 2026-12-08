@@ -5,8 +5,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {parseArgs} from "node:util";
+import {setTimeout as delay} from "node:timers/promises";
 
-const release = "mcp-v0.1.2";
+const release = "mcp-v0.1.3";
 const repository = "https://github.com/taby1on/verbo.git";
 const {values} = parseArgs({options:{
   client:{type:"string",default:"codex"}, source:{type:"string"}, ref:{type:"string"},
@@ -44,16 +45,67 @@ async function existingRuntime(runtime) {
     for(const name of ["mcp/server.mjs","scripts/agent-config.mjs","node_modules/next/package.json"]) {
       await fs.access(path.join(runtime,name));
     }
-    return revision;
+    const catalog=JSON.parse(await fs.readFile(path.join(runtime,"public/phone-stage/catalog.json"),"utf8"));
+    return {revision, current:catalog.schemaVersion===2 && Boolean(catalog.models?.length)};
   } catch {
     throw Error("The existing .verbo/runtime is incomplete or belongs to another installation. Move it aside and rerun the installer. Saved .verb projects can stay in the repo.");
   }
 }
 
+// Keep a customized checkout as a recovery copy. Only installer-owned output is disposable.
+async function standardInstallation(runtime,revision,replacement) {
+  try {
+    if(git(runtime,"rev-parse","HEAD")!==revision) return false;
+    if(git(runtime,"stash","list") || git(runtime,"branch","--format=%(refname)").split("\n").length>1) return false;
+    const status=git(runtime,"status","--porcelain","--ignored=matching","--untracked-files=normal").split("\n");
+    const generated=new Set(["", "?? .verbo-install.json", "!! .next/", "!! node_modules/",
+      "!! public/phone-stage/", "!! next-env.d.ts", "!! tsconfig.tsbuildinfo"]);
+    if(status.includes("?? AGENTS.md")) {
+      const original=await fs.readFile(path.join(runtime,"AGENTS.md"));
+      if(original.equals(await fs.readFile(path.join(replacement,"AGENTS.md")))) generated.add("?? AGENTS.md");
+    }
+    return status.every(line=>generated.has(line));
+  } catch {return false;}
+}
+
+async function activate(directory,staging) {
+  const runtime=path.join(directory,"runtime");
+  // mkdir is exclusive. A second installer cannot rotate the checkout during the swap.
+  const lock=path.join(directory,".activate-runtime");
+  const deadline=Date.now()+10_000;
+  while(true) {
+    try {await fs.mkdir(lock); break;}
+    catch(error) {
+      if(error.code!=="EEXIST") throw error;
+      if(Date.now()>=deadline) throw Error("Another Verbo install is activating. Retry after it finishes. If it was interrupted, remove the empty "+lock+" directory and retry.");
+      await delay(100);
+    }
+  }
+  let backup;
+  try {
+    const existing=await existingRuntime(runtime);
+    if(existing?.current) return existing.revision;
+    if(existing) {
+      backup=await fs.mkdtemp(path.join(directory,".previous-runtime-"));
+      await fs.rename(runtime,path.join(backup,"runtime"));
+    }
+    try {await fs.rename(staging,runtime);}
+    catch(error) {
+      if(backup) await fs.rename(path.join(backup,"runtime"),runtime);
+      throw error;
+    }
+    if(backup) {
+      if(await standardInstallation(path.join(backup,"runtime"),existing.revision,runtime)) await fs.rm(backup,{recursive:true,force:true});
+      else console.log("Kept the previous customized installation in "+backup);
+    }
+    return (await existingRuntime(runtime)).revision;
+  } finally {await fs.rmdir(lock);}
+}
+
 async function prepare(directory,source,ref) {
   const runtime=path.join(directory,"runtime");
   const existing=await existingRuntime(runtime);
-  if(existing) return existing;
+  if(existing?.current) return existing.revision;
   const temporary=await fs.mkdtemp(path.join(directory,".install-"));
   const staging=path.join(temporary,"runtime");
   try {
@@ -66,10 +118,9 @@ async function prepare(directory,source,ref) {
     await npm(["ci","--include=dev","--no-audit","--no-fund","--registry=https://registry.npmjs.org"],staging);
     await npm(["run","build"],staging);
     await fs.writeFile(path.join(staging,".verbo-install.json"),JSON.stringify({kind:"verbo-mcp",revision})+"\n",{flag:"wx"});
-    try {await fs.rename(staging,runtime);} catch(e) {
-      if(!["EEXIST","ENOTEMPTY","EPERM"].includes(e.code) || !await existingRuntime(runtime)) throw e;
-    }
-    return await existingRuntime(runtime);
+    const built=await existingRuntime(staging);
+    if(!built?.current) throw Error("This build does not contain the full iPhone model catalog.");
+    return await activate(directory,staging);
   } finally {await fs.rm(temporary,{recursive:true,force:true});}
 }
 function configuredOrigin(value) {

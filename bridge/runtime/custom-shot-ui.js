@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const PAGE_SIZE=40;
 
 // The library owns UI and persistence. Three.js state stays in the viewer.
-export function createCustomShotUI({builtins,builtinThumbnail,isReady,capture,apply,applyBuiltin,onBeginEdit,onCameraInput,onLookInput,onDirty,onRender,closeDrawer}={}) {
+export function createCustomShotUI({builtins,shotThumbnail,isReady,capture,apply,applyBuiltin,onBeginEdit,onCameraInput,onLookInput,onDirty,onRender,closeDrawer}={}) {
   let records=[],store=null,selected=null,scope='all',query='',limit=PAGE_SIZE;
   let editing=null,original=null,originalSelection=null,dirty=false,busy=false,deleted=null,disposed=false;
   let loadError='';
@@ -42,7 +42,7 @@ export function createCustomShotUI({builtins,builtinThumbnail,isReady,capture,ap
       const button=document.createElement('button');button.type='button';button.className='shot-tile';button.dataset.shot=data.id;button.disabled=!isReady();
       const label=kind==='custom'?data.name:`${String(data.order).padStart(2,'0')} · ${data.label}`;
       button.title=kind==='custom'?label:label+' — '+data.description;button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(selected===data.id));button.classList.toggle('active',selected===data.id);
-      const image=document.createElement('img');image.alt='';image.draggable=false;image.loading='lazy';image.src=kind==='custom'?(data.thumbnail||builtinThumbnail(builtins[1])):builtinThumbnail(data);
+      const image=document.createElement('img');image.alt='';image.draggable=false;image.loading='lazy';image.src=shotThumbnail(data);
       const badge=document.createElement('span');badge.className=kind==='custom'?'shot-custom-name':'shot-number';badge.textContent=kind==='custom'?data.name:String(data.order).padStart(2,'0');badge.setAttribute('aria-hidden','true');button.append(image,badge);
       button.addEventListener('click',()=>{closeEditor(false);closeDrawer?.();if(kind==='custom')apply(data,{animate:true});else applyBuiltin(data.id);setSelection(data.id);});grid.append(button);
     }
@@ -56,7 +56,7 @@ export function createCustomShotUI({builtins,builtinThumbnail,isReady,capture,ap
   }
   function syncFields(){
     if(!isReady())return;
-    const state=capture({thumbnail:false});
+    const state=capture();
     $('custom-fov').value=String(state.camera.fov);$('custom-fov-value').textContent=Number(state.camera.fov).toFixed(1)+'°';
     const roll=Number(state.roll)||0;$('custom-roll').value=String(roll);$('custom-roll-value').textContent=roll.toFixed(0)+'°';
     for(const field of LOOK_FIELDS){const value=state.look[field.key]??DEFAULT_LOOK[field.key];$('custom-'+field.key).value=String(value);$('custom-'+field.key+'-value').textContent=Number(value).toFixed(2);}
@@ -64,7 +64,7 @@ export function createCustomShotUI({builtins,builtinThumbnail,isReady,capture,ap
   function beginEdit(record=null){
     if(!isReady()||busy)return;
     onBeginEdit?.();
-    original=capture({thumbnail:false});originalSelection=selected;editing=record?.id||null;dirty=false;editorGeneration++;
+    original=capture();originalSelection=selected;editing=record?.id||null;dirty=false;editorGeneration++;
     $('custom-editor').hidden=false;$('shot-library').open=false;
     $('custom-editor-title').textContent=record?'编辑 Custom':'新建 Custom';
     $('custom-name').value=record?.name||`Custom ${String(records.length+1).padStart(2,'0')}`;
@@ -83,7 +83,7 @@ export function createCustomShotUI({builtins,builtinThumbnail,isReady,capture,ap
     const name=$('custom-name').value.trim();if(!name){setStatus('请先给预设命名。');$('custom-name').focus();return;}
     const generation=editorGeneration;setBusy(true);setStatus('正在保存…');
     try{
-      onBeginEdit?.();const snapshot=capture({thumbnail:true});
+      onBeginEdit?.();const snapshot=capture();
       const previous=asNew?null:find(editing);
       const saved=await store.save({...previous,...snapshot,id:previous?.id,name});
       scope='custom';query='';limit=PAGE_SIZE;$('shot-search').value='';

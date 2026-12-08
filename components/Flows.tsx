@@ -5,6 +5,7 @@ import type { CSSProperties, FormEvent, ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useLocale } from "./i18n";
 import { FRAME_RATES, QUALITIES, RESOLUTIONS, type RenderOptions } from "./render-options";
+import { loadDeviceCatalog } from "./device-catalog";
 import "./Flows.css";
 
 export type FlowKind = "import" | "project" | "device" | "export" | null;
@@ -48,10 +49,24 @@ function group(key:string,label:string,models:string[][],colors:string[],default
 const GROUPS = [
   group("p18","iPhone 18",[["iphone18pro","Pro","iPhone 18 Pro"],["iphone18promax","Max","iPhone 18 Pro Max"]],["wine","mist","graphite","white"],"wine"),
   group("duo","iPhone Duo",[["iphoneduo","Duo","iPhone Duo"]],["white","navy"],"white"),
-  group("p17","iPhone 17",[["iphone17","17","iPhone 17"],["iphone17pro","Pro","iPhone 17 Pro"],["iphone17promax","Max","iPhone 17 Pro Max"]],["lilac","mist","sage","black","white"],"lilac"),
+  group("p17","iPhone 17",[["iphone17","17","iPhone 17"],["iphone17pro","Pro","iPhone 17 Pro"],["iphone17promax","Max","iPhone 17 Pro Max"],["iphone17e","17e","iPhone 17e"]],["lilac","mist","sage","black","white"],"lilac"),
   group("air","iPhone Air",[["iphoneair","Air","iPhone Air"]],["ice","gold","black","silver"],"silver"),
   group("pad","iPad",[["ipadpro11","11″","iPad Pro 11″"],["ipadpro13","13″","iPad Pro 13″"],["ipadmini","mini","iPad mini"]],["silver","graphite"],"silver")
 ];
+function availableGroups(models: {id: string; name: string}[]) {
+  const installed = new Map(models.map(model => [model.id,model.name]));
+  const groups = GROUPS.map(family => ({
+    ...family,
+    models: family.models.filter(m => installed.has(m.id)).map(m => ({...m, name: installed.get(m.id)!})),
+  })).filter(family => family.models.length);
+  const known = new Set(groups.flatMap(g => g.models.map(m => m.id)));
+  for (const model of models) {
+    if (!known.has(model.id)) {
+      groups.push({key:model.id, label:model.name, models:[{...model, label:model.name}], finishes:[], defaultFinish:""});
+    }
+  }
+  return groups;
+}
 export function deviceName(id:string){return GROUPS.flatMap(group=>group.models).find(model=>model.id===id)?.name ?? id;}
 
 function Heading({children,onClose}: {children:ReactNode;onClose:()=>void}) {
@@ -62,14 +77,31 @@ function Segments<T extends string>({label,value,items,onSelect}: {label:string;
   return <div className="of-segments" role="group" aria-label={label}>{items.map(([key,text])=><button key={key} type="button" aria-pressed={key===value} onClick={()=>onSelect(key)}>{text}</button>)}</div>;
 }
 function Device({model,color,onDevice,onClose}:Pick<FlowProps,"model"|"color"|"onDevice"|"onClose">){
-  const {t}=useLocale();
-  const g=GROUPS.find(g=>g.models.some(m=>m.id===model)) ?? GROUPS[3];
-  const finish=g.finishes.find(f=>f.hex.toLowerCase()===color.toLowerCase()) ?? FINISHES[g.defaultFinish];
+  const {t,errorText}=useLocale();
+  const [groups,setGroups]=useState<Group[]>();
+  const [error,setError]=useState("");
+  useEffect(()=>{
+    let active=true;
+    loadDeviceCatalog().then(({models})=>{if(active)setGroups(availableGroups(models));})
+      .catch(e=>{if(active)setError(String(e.message));});
+    return ()=>{active=false;};
+  },[]);
+  const family=groups?.find(g=>g.models.some(m=>m.id===model));
+  const selected=family?.models.find(m=>m.id===model);
+  const finish=family?.finishes.find(f=>f.hex.toLowerCase()===color.toLowerCase()) ?? FINISHES[family?.defaultFinish ?? ""];
   return <><Heading onClose={onClose}>{t("设备模型","Device model")}</Heading>
-    <div className="of-device-cols"><div className="of-families" role="group" aria-label={t("设备系列","Device family")}>{GROUPS.map(item=><button key={item.key} aria-pressed={item===g} onClick={()=>{if(item!==g)onDevice(item.models[0].id,FINISHES[item.defaultFinish].hex)}}>{item.label}</button>)}</div>
-    <div className="of-config">{g.models.length>1?<><label>{g.key==="pad"?t("尺寸","Size"):t("型号","Model")}</label><Segments label={t("型号","Model")} value={model} items={g.models.map(m=>[m.id,m.label])} onSelect={id=>onDevice(id,finish.hex)}/></>:<h3>{g.label}</h3>}
-    <label>{t("机身配色","Finish")}</label><div className="of-finishes" role="group" aria-label={t("机身配色","Finish")}>{g.finishes.map(f=><button key={f.key} aria-pressed={f.key===finish.key} onClick={()=>{onDevice(model,f.hex);onClose()}}><span><Icon name={g.key+"-"+f.key} size={27}/></span>{t(f.label,finishNames[f.key])}</button>)}</div></div></div>
-    <footer className="of-device-foot"><span>{t("当前设备","Device")}</span><b>{deviceName(model)} · {t(finish.label,finishNames[finish.key])}</b></footer>
+    {!groups && <p className="of-sub" role={error?"alert":"status"}>{error?errorText(error):t("正在载入机型…","Loading devices…")}</p>}
+    {groups && <div className="of-device-cols">
+      <div className="of-families" role="group" aria-label={t("设备系列","Device family")}>{groups.map(item=>
+        <button key={item.key} aria-pressed={item===family} onClick={()=>{if(item!==family)onDevice(item.models[0].id,FINISHES[item.defaultFinish]?.hex ?? "");}}>{item.label}</button>)}</div>
+      <div className="of-config">{!family?<p>{t("请选择可用的机型以替换","Select an installed device to replace")} {deviceName(model)}.</p>:<>
+        {family.models.length>1?<><label>{family.key==="pad"?t("尺寸","Size"):t("型号","Model")}</label>
+          <Segments label={t("型号","Model")} value={model} items={family.models.map(m=>[m.id,m.label])} onSelect={id=>onDevice(id,finish?.hex ?? "")}/></>:<h3>{selected?.name}</h3>}
+        {family.finishes.length>0&&<><label>{t("机身配色","Finish")}</label><div className="of-finishes" role="group" aria-label={t("机身配色","Finish")}>{family.finishes.map(f=>
+          <button key={f.key} aria-pressed={f.key===finish?.key} onClick={()=>{onDevice(model,f.hex);onClose();}}><span><Icon name={family.key+"-"+f.key} size={27}/></span>{t(f.label,finishNames[f.key])}</button>)}</div></>}
+      </>}</div>
+    </div>}
+    {selected && <footer className="of-device-foot"><span>{t("当前设备","Device")}</span><b>{selected.name}{finish && " · "+t(finish.label,finishNames[finish.key])}</b></footer>}
   </>;
 }
 

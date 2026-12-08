@@ -37,10 +37,11 @@ test("an MCP client discovers tools, edits native projects and respects workspac
   for (const action of ["catalog","inspect_media","create_project","inspect_project","update_project","open_project","preview","render","render_storyboard"])
     assert.ok(tools.some(tool=>tool.name==="verbo_"+action), "missing tool "+action);
   const catalog = await invoke("catalog",{});
-  assert.ok(catalog.devices.some(device=>device.id==="iphoneair"));
+  assert.ok(catalog.devices.length>0);
   const created = await invoke("create_project",{name:"Draft",destination:"one.verb",frames:[
     {pose:"front",duration:1.5},{pose:"detail",scale:135,duration:0},
   ]});
+  assert.ok(catalog.devices.some(device=>device.id===created.device));
   assert.equal(created.path,"one.verb");
   assert.equal(created.durationSeconds,1.5);
   const revised = await invoke("update_project",{source:"one.verb",destination:"two.verb",name:"Edited",renderOptions:{fps:60}});

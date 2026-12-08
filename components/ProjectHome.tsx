@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { SettingsButton, useLocale } from "./i18n";
 import { renderDimensions } from "./render-options";
+import { ShotIllustration } from "./ShotIllustration";
 import type { ProjectSummary } from "./project";
 
 type HomeProps = {
@@ -17,6 +18,11 @@ type HomeProps = {
 
 function HomeIcon({name}: {name: string}) {
   return <img className="of-icon" src={"/flows/"+name+".svg"} width={17} height={17} alt="" />;
+}
+
+function ProjectCover({project}: {project: ProjectSummary}) {
+  if (project.thumbnail) return <img alt="" src={project.thumbnail}/>;
+  return <ShotIllustration frame={project.firstFrame} modelId={project.device} aspect={project.aspect}/>;
 }
 
 function ProjectRow({project, onOpen, onRename, busy}: Pick<HomeProps, "onOpen"|"onRename"|"busy"> & {project: ProjectSummary}) {
@@ -46,7 +52,7 @@ function ProjectRow({project, onOpen, onRename, busy}: Pick<HomeProps, "onOpen"|
   return <li className="of-library-row">
     {draft === null ? <>
       <button className="of-row-open" disabled={busy} onClick={()=>onOpen(project.id)} aria-label={t("打开 ", "Open ")+project.name}>
-        <img className="of-row-thumb" alt="" src={project.thumbnail || "/scenes/hero.jpg"}/>
+        <span className="of-row-thumb"><ProjectCover project={project}/></span>
         <span>{project.name}</span>
       </button>
       <span className="of-row-date">{date}</span>
@@ -85,7 +91,7 @@ export function ProjectHome({projects, activeId, busy, onOpen, onCreate, onImpor
         </div>
         {latest && dimensions && <article className="of-project">
           <button className="of-cover" disabled={busy} aria-label={t("打开最近工程","Open latest project")} onClick={()=>onOpen(latest.id)}>
-            <img alt="" src={latest.thumbnail || "/scenes/hero.jpg"}/>
+            <ProjectCover project={latest}/>
           </button>
           <div className="of-project-details"><h2>{latest.name}</h2>
             <dl><dt>{t("画布","Canvas")}</dt><dd>{dimensions.join(" × ")}</dd><dt>{t("帧率","Frame rate")}</dt><dd>{latest.renderOptions.fps} fps</dd></dl>

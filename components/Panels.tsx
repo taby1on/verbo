@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { CURVES, PALETTES, POSES, makePosePatch } from "../shared/editor-presets.mjs";
+import { CURVES, PALETTES, POSES, REFERENCE_POSE_START } from "../shared/editor-presets.mjs";
 import './Panels.css';
+import {ShotIllustration} from './ShotIllustration';
 import { useLocale } from './i18n';
 
 export type Tab = 'pose' | 'scene' | 'motion';
@@ -27,20 +28,8 @@ function Icon({name,size=17}:{name:string;size?:number}) {
 function Heading({icon,children}:{icon:string; children:React.ReactNode}) {
   return <h3 className="op-heading"><Icon name={icon}/>{children}</h3>;
 }
-const DEVICE_ATLAS = ['iphoneair','iphone18pro','iphone18promax','iphoneduo','iphone17','iphone17pro','iphone17promax','ipadpro11','ipadpro13','ipadmini'];
-
-function Thumb({pose,thumbnail,modelId}:{pose:number;thumbnail?:string;modelId?:string}) {
-  const key=POSES[pose].key;
-  const cell=DEVICE_ATLAS.indexOf(modelId??'iphoneair');
-  return <span className="op-thumb" aria-hidden="true">
-    {cell>0 && !thumbnail
-      ? <span className="op-model-sprite" style={{
-          backgroundImage:'url(/panels/'+key+'-models.jpg)',
-          backgroundPosition:(cell%2)*100+'% '+Math.floor(cell/2)*25+'%',
-        }}/>
-      : <><img alt="" draggable={false} src={thumbnail || '/scenes/'+key+'.jpg'}/>
-        {!thumbnail && <img alt="" draggable={false} src={'/panels/air-'+key+'.svg'}/>}</>}
-  </span>;
+function Thumb(props:Parameters<typeof ShotIllustration>[0]) {
+  return <span className="op-thumb"><ShotIllustration {...props}/></span>;
 }
 
 function NumberField({label,prefix,value,unit='',min,max,step=1,digits,onChange}:{
@@ -88,12 +77,21 @@ type InspectorProps={
 
 function PoseInspector({frame,onFrame,onPose,aspect,onAspect,fold,onFold,modelId}:InspectorProps) {
   const { t } = useLocale();
+  function poseButton(index:number) {
+    const pose=POSES[index], label=t(pose.name,pose.en);
+    return <button type="button" key={pose.key} className="op-preset" title={label} aria-label={label}
+      aria-pressed={frame.pose===index} onClick={()=>onPose(index)}>
+      <Thumb pose={index} modelId={modelId}/>
+    </button>;
+  }
   return <>
     <section className="op-section op-pose-section">
       <Heading icon="rotate">{t("设备姿态", "Device pose")}</Heading><p className="op-muted op-preset-caption">{t("预设", "Presets")}</p>
-      <div className="op-presets">{POSES.map((p,i)=><button key={p.key} className="op-preset" aria-pressed={frame.pose===i} onClick={()=>onPose(i)}>
-        <Thumb pose={i} modelId={modelId}/><span className="op-preset-name">{t(p.name,p.en)}</span>
-      </button>)}</div>
+      <div className="op-presets">{POSES.slice(REFERENCE_POSE_START).map((_,i)=>poseButton(i+REFERENCE_POSE_START))}</div>
+      <details className="op-classic-poses">
+        <summary>{t("基础姿态","Basic poses")}</summary>
+        <div className="op-presets">{POSES.slice(0,REFERENCE_POSE_START).map((_,i)=>poseButton(i))}</div>
+      </details>
     </section>
     <section className="op-section op-transform">
       <Heading icon="axis">{t("空间变换", "Transform")}</Heading><p className="op-muted">{t("旋转", "Rotation")}</p>
@@ -170,13 +168,13 @@ function CurveEditor({value,onChange}:{value:Curve;onChange:(b:Curve)=>void}) {
   </svg>;
 }
 
-function MotionInspector({frame,index,onFrame,last,modelId}:InspectorProps) {
+function MotionInspector({frame,index,onFrame,last,modelId,aspect}:InspectorProps) {
   const { t } = useLocale();
   const curve=frame.bezier||CURVES[frame.ease];
   return <>
     <section className="op-section op-current"><Heading icon="diamond">{t("当前关键帧", "Current keyframe")}</Heading>
       <div className="op-frame-name"><strong>{'K'+String(index+1).padStart(2,'0')}</strong><span>{t(POSES[frame.pose].name,POSES[frame.pose].en)}</span></div>
-      <div className="op-current-image"><Thumb pose={frame.pose} thumbnail={frame.thumbnail} modelId={modelId}/></div>
+      <div className="op-current-image" style={{aspectRatio:aspect.replace(":","/")}}><Thumb frame={frame} aspect={aspect} modelId={modelId}/></div>
     </section>
     <section className="op-section op-transition"><Heading icon="spline">{last?t("结束停留", "End hold"):t("过渡到下一帧", "Transition to next keyframe")}</Heading>
       <div className="op-duration"><span>{t("时长", "Duration")}</span><NumberField label={t("关键帧时长", "Keyframe duration")} prefix="s" value={frame.duration} min={last?0:.1} max={60} step={.1} digits={1} onChange={duration=>onFrame({duration})}/></div>
@@ -202,10 +200,10 @@ export function Inspector(props:InspectorProps) {
 }
 
 export type TimelineProps = {
-  frames:PanelFrame[];index:number;time:number;playing:boolean;loop:boolean;modelId?:string;fps?:number;
+  frames:PanelFrame[];index:number;time:number;playing:boolean;loop:boolean;modelId?:string;aspect:Aspect;fps?:number;
   onSelect:(i:number)=>void;onSeek:(t:number)=>void;onPlay:()=>void;onLoop:()=>void;onAdd:()=>void;
 };
-export function Timeline({frames,index,time,playing,loop,onSelect,onSeek,onPlay,onLoop,onAdd,modelId,fps=30}:TimelineProps) {
+export function Timeline({frames,index,time,playing,loop,onSelect,onSeek,onPlay,onLoop,onAdd,modelId,aspect,fps=30}:TimelineProps) {
   const { t } = useLocale();
   const duration=timelineDuration(frames);
   const scroll=useRef<HTMLDivElement>(null), track=useRef<HTMLDivElement>(null), pointer=useRef(false);
@@ -258,7 +256,7 @@ export function Timeline({frames,index,time,playing,loop,onSelect,onSeek,onPlay,
           const cardWidth=Math.max(4,Math.min(126,space- Math.min(19,space*.13)));
           return <button className="op-track-key" key={f.id} style={{left:starts[i],width:cardWidth}} aria-label={'K'+String(i+1).padStart(2,'0')+' '+t(POSES[f.pose].name,POSES[f.pose].en)}
             aria-pressed={index===i} onClick={()=>onSelect(i)}>
-            <span className="op-key-preview"><Thumb pose={f.pose} thumbnail={f.thumbnail} modelId={modelId}/><span className="op-key-id">{'K'+String(i+1).padStart(2,'0')}</span></span>
+            <span className="op-key-preview"><Thumb frame={f} aspect={aspect} modelId={modelId}/><span className="op-key-id">{'K'+String(i+1).padStart(2,'0')}</span></span>
             <span className="op-key-name">{t(POSES[f.pose].name,POSES[f.pose].en)}</span>
           </button>;
         })}

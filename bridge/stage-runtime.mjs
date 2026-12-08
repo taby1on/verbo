@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {nominalDeviceHeight} from './camera-layout.mjs';
 import {viewerReady,embeddedStage} from './viewer.js';
 import {evaluateTransitionEase,interpolateShotStates} from './shot-transition.js';
 
@@ -7,7 +8,6 @@ const designShots={
   detail:[[-22,-39,-19],1.55,[.53,.58]],glide:[[28,43,29],.96,[.47,.5]],
   edge:[[9,-64,6],1.05,[.49,.5]],rest:[[-15,18,-9],.99,[.5,.49]]
 };
-const nominalHeights={iphoneair:675,iphone18pro:646,iphone18promax:692,iphoneduo:610,iphone17:632,iphone17pro:646,iphone17promax:694,ipadpro11:585,ipadpro13:660,ipadmini:501};
 const rad=THREE.MathUtils.degToRad,deg=THREE.MathUtils.radToDeg,clamp=THREE.MathUtils.clamp;
 function asView(id){
   const [rotation,scale,offset]=designShots[id]||designShots.front;
@@ -69,11 +69,14 @@ function createLensPass(stage){
         float r=clamp((abs(z-focus)-width)/max(width,.00001),0.,1.)*strength*8.;
         vec4 centerSample=texture2D(source,vUv);
         vec3 col=centerSample.rgb;
-        for(int i=0;i<8;i++){
-          float a=float(i)*.78539816;
-          col+=texture2D(source,vUv+vec2(cos(a),sin(a))*texel*r).rgb;
+        if(r>.001){
+          for(int i=0;i<8;i++){
+            float a=float(i)*.78539816;
+            col+=texture2D(source,vUv+vec2(cos(a),sin(a))*texel*r).rgb;
+          }
+          col/=9.;
         }
-        gl_FragColor=vec4(col/9.,1.);
+        gl_FragColor=vec4(col,1.);
         if(d<.999999 && centerSample.a>.55){
           #include <tonemapping_fragment>
         }
@@ -86,7 +89,7 @@ function createLensPass(stage){
   return {
     draw(settings){
       stage.updateCameraFrustum();
-      if(!settings.blur){renderer.render(scene,camera);return;}
+      // The output pass resolves the display's alpha tag even at zero blur.
       renderer.getDrawingBufferSize(dims);
       if(target.width!==dims.x||target.height!==dims.y)target.setSize(dims.x,dims.y);
       uniforms.texel.value.set(1/dims.x,1/dims.y);uniforms.nearZ.value=camera.near;uniforms.farZ.value=camera.far;
@@ -105,7 +108,7 @@ function start(stage){
   const worldBasis=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(stage.right,stage.up,stage.front));
   const boxSize=stage.bounds.getSize(new THREE.Vector3()),center=stage.bounds.getCenter(new THREE.Vector3());
   const referenceHeight=Math.abs(boxSize.dot(stage.up));
-  const designUnit=referenceHeight/(nominalHeights[stage.modelId]||675);
+  const designUnit=referenceHeight/nominalDeviceHeight(stage.modelId);
   const copper=copperTexture(),lens=createLensPass(stage);
   let currentView=asView('front'),frame={},drag=null,interactive='orbit',mediaId=0,dirty=true;
   let lastPose='',lastSurface='',background='copper',settings={key:.72,ambient:.38,focus:.4,range:.85,blur:.34};
@@ -153,7 +156,7 @@ function start(stage){
     const key=JSON.stringify([id,frame.view,tr,canvas.clientWidth,canvas.clientHeight]);
     const poseChanged=key!==lastPose;
     if(poseChanged){
-      if(tr&&designShots[tr.from]&&designShots[tr.to]){
+      if(tr && ((tr.fromView && tr.toView) || (designShots[tr.from] && designShots[tr.to]))){
         const t=evaluateTransitionEase(tr.progress,{bezier:tr.bezier||[.4,0,.2,1]});
         project(blendViews({...asView(tr.from),...tr.fromView},{...asView(tr.to),...tr.toView},t));
       }else if(tr&&!designShots[tr.from]&&!designShots[tr.to]){
@@ -290,22 +293,8 @@ function start(stage){
   async function setMedia(value){
     const id=++mediaId;stage.clearMedia();dirty=true;
     if(!value)return;
-    let blob=typeof value==='string'?await fetch(value).then(r=>{if(!r.ok)throw new Error('素材读取失败');return r.blob();}):value;
+    const blob=typeof value==='string'?await fetch(value).then(r=>{if(!r.ok)throw new Error('素材读取失败');return r.blob();}):value;
     if(id!==mediaId)return;
-    // The supplied tablet mockups center the sleeve on paper rather than
-    // stretching the portrait image (including its phone notch) across a tablet.
-    const demoPoster=typeof value==='string'&&new URL(value,location.href).pathname==='/scenes/poster.jpg';
-    if(stage.modelId.startsWith('ipad')&&demoPoster){
-      const art=await createImageBitmap(blob),paper=document.createElement('canvas');
-      const sizes={ipadpro11:426/585,ipadpro13:496/660,ipadmini:350/501};
-      paper.height=1000;paper.width=Math.round(1000*sizes[stage.modelId]);
-      const ctx=paper.getContext('2d'),artWidth=art.width,artHeight=art.height*1215/1320;
-      const fit=Math.min((paper.width-80)/artWidth,(paper.height-36)/artHeight);
-      ctx.fillStyle='#e8e0cf';ctx.fillRect(0,0,paper.width,paper.height);
-      ctx.drawImage(art,0,art.height*65/1320,artWidth,artHeight,(paper.width-artWidth*fit)/2,(paper.height-artHeight*fit)/2,artWidth*fit,artHeight*fit);
-      art.close();blob=await new Promise((resolve,reject)=>paper.toBlob(b=>b?resolve(b):reject(new Error('平板屏幕素材无法读取')),'image/png'));
-      if(id!==mediaId)return;
-    }
     await stage.setMedia(blob);
     if(id!==mediaId)return;
     model.traverse(object=>{

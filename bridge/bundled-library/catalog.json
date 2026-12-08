@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "models": [
+    {
+      "id": "iphone17promax",
+      "name": "iPhone 17 Pro Max",
+      "model": "iphone17promax/phone.glb",
+      "metadata": "iphone17promax/phone-asset.json"
+    }
+  ]
+}

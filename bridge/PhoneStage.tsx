@@ -33,10 +33,10 @@ export type PhoneStageProps=StageFrame & {
 const aliases:Record<string,string>={air:'iphoneair',p18:'iphone18pro',p18max:'iphone18promax',duo:'iphoneduo',p17:'iphone17',p17pro:'iphone17pro',p17max:'iphone17promax',pad11:'ipadpro11',pad13:'ipadpro13',mini:'ipadmini'};
 
 export const PhoneStage=forwardRef<PhoneStageHandle,PhoneStageProps>(function PhoneStage(
-  {modelId='iphoneair',media='/scenes/poster.jpg',className,style,onReady,onError,onViewChange,...frame},ref
+  {modelId,media='/scenes/poster.jpg',className,style,onReady,onError,onViewChange,...frame},ref
 ){
   const {t,errorText}=useLocale();
-  const model=aliases[modelId]||modelId;
+  const model=modelId && (aliases[modelId]||modelId);
   const iframe=useRef<HTMLIFrameElement>(null),runtime=useRef<StageAPI|null>(null);
   const [attached,setAttached]=useState<StageAPI|null>(null);
   const appliedMedia=useRef(false);
@@ -103,7 +103,7 @@ export const PhoneStage=forwardRef<PhoneStageHandle,PhoneStageProps>(function Ph
     return ()=>{cancelled=true;appliedMedia.current=false;};
   },[model,media,attached,fail]);
   return <div className={className} style={{position:'relative',width:'100%',height:'100%',overflow:'hidden',...style}}>
-    <iframe ref={iframe} key={model} title={t('3D 设备预览','3D device preview')} src={'/phone-stage/stage.html?model='+encodeURIComponent(model)}
+    <iframe ref={iframe} key={model} title={t('3D 设备预览','3D device preview')} src={'/phone-stage/stage.html'+(model?'?model='+encodeURIComponent(model):'')}
       onLoad={handleLoad} allow="autoplay" style={{border:0,display:'block',width:'100%',height:'100%',background:'transparent'}}/>
     {error&&<span role="alert" style={{position:'absolute',inset:'auto 8px 8px',color:'#f5ede4',background:'#251f20e8',borderRadius:5,padding:'6px 9px',fontSize:12}}>{errorText(error)}</span>}
   </div>;

@@ -1,0 +1,28 @@
+{
+  "id": "iphone17promax",
+  "name": "iPhone 17 Pro Max",
+  "frontDirection": [
+    0,
+    0,
+    1
+  ],
+  "upDirection": [
+    0,
+    1,
+    0
+  ],
+  "screenGroups": [
+    {
+      "id": "main",
+      "label": "Screen"
+    }
+  ],
+  "screenBindings": [
+    {
+      "mesh": "Cube.010_screen.001_0",
+      "material": "screen.001",
+      "group": "main",
+      "label": "Screen"
+    }
+  ]
+}

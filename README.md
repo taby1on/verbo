@@ -37,7 +37,7 @@ Each shot selects a device, local clip, source time range in seconds, output dur
 {
   "width": 1280, "height": 720, "fps": 30,
   "shots": [{
-    "model": "iphoneair", "clip": "screen.mp4",
+    "model": "iphone17promax", "clip": "screen.mp4",
     "start": 2, "end": 5, "duration": 3,
     "views": [
       { "t": 0, "rotation": [0, 0, 0], "scale": 1, "offset": [0.5, 0.5] },
@@ -55,9 +55,9 @@ Home shows the latest project and the local project library. Open a project or r
 
 ## Device assets
 
-Development and production builds generate eleven procedural device mockups from the geometry in `bridge/tablets.mjs`. The foldable mockup has two UV-mapped screen panels driven by a glTF rotation clip. The original prototype used a separate Matte/Apple model library. Distribution rights for those reference assets have not been established. The public mockups have simplified geometry and finishes.
+A clean install includes a full 3D iPhone 17 Pro Max with a replaceable display. The editor and the renderer load the same geometry. The shot picker uses monochrome iPhone illustrations to show each camera angle and crop. [iPhone model credits](bridge/bundled-library/CREDITS.md)
 
-To use your own licensed local copy of the prototype library, set `OFFSET_MODEL_LIBRARY` to its absolute directory before running `npm run dev` or `npm run build`. The directory must contain `catalog.json`, model and metadata files referenced by its entries, and the Duo texture directory when using the legacy USD model. The prepare script stages the selected assets into the ignored `public/phone-stage` directory. Choose the assets appropriate for your deployment before building.
+To use an additional licensed device library, install it at `~/.verbo/models` or set `OFFSET_MODEL_LIBRARY` to its absolute directory. A selected library supplies the complete device catalog. It must contain `catalog.json`, the listed models and metadata, and the texture directory for a legacy Duo USD. Run `npm run dev` or `npm run build` after changing libraries. The editor and `verbo_catalog` list the devices actually staged in that build.
 
 ## Implementation
 

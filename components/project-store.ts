@@ -3,6 +3,7 @@ import { normalizeRenderOptions } from "./render-options";
 
 type StoredProject = Omit<Project, "media"> & { mediaRevision: string | null };
 export type ProjectSummary = Pick<Project, "id" | "name" | "updatedAt" | "thumbnail" | "device" | "aspect" | "renderOptions"> & {
+  firstFrame: Project["frames"][number];
   frameCount: number;
   duration: number;
 };
@@ -15,10 +16,15 @@ const mediaKey = (id: string) => "media/" + id;
 const fileRevision = new WeakMap<File, string>();
 let connection: Promise<IDBDatabase> | undefined;
 
+function discardLegacyPreviews(project: StoredProject): StoredProject {
+  const {thumbnail: _cover, ...rest} = project;
+  return {...rest, frames: project.frames.map(({thumbnail: _preview, ...frame}) => frame)};
+}
+
 function database(): Promise<IDBDatabase> {
   if (connection) return connection;
   connection = new Promise((resolve, reject) => {
-    const open = indexedDB.open(DB_NAME, 2);
+    const open = indexedDB.open(DB_NAME, 3);
     let blocked = false;
     open.onblocked = () => {
       blocked = true;
@@ -27,6 +33,17 @@ function database(): Promise<IDBDatabase> {
     };
     open.onupgradeneeded = event => {
       const db = open.result;
+      if (event.oldVersion === 2) {
+        const records = open.transaction!.objectStore(LIBRARY).openCursor();
+        records.onsuccess = () => {
+          const cursor = records.result;
+          if (!cursor) return;
+          const project: StoredProject = cursor.value;
+          if (project.thumbnail || project.frames.some(frame => frame.thumbnail)) cursor.update(discardLegacyPreviews(project));
+          cursor.continue();
+        };
+        return;
+      }
       const library = db.createObjectStore(LIBRARY, { keyPath: "id" });
       const files = event.oldVersion === 0 ? db.createObjectStore(FILES) : open.transaction!.objectStore(FILES);
       const legacy = files.get("workspace");
@@ -41,7 +58,7 @@ function database(): Promise<IDBDatabase> {
             ...rest, id, updatedAt: Date.now(), renderOptions: normalizeRenderOptions(old.renderOptions),
             mediaRevision: media ? crypto.randomUUID() : null,
           };
-          library.add(doc);
+          library.add(discardLegacyPreviews(doc));
           if (media) files.put(media, mediaKey(id));
           files.put(id, ACTIVE);
           files.delete("workspace");
@@ -94,7 +111,7 @@ export function listProjects(): Promise<ProjectSummary[]> {
       if (!cursor) { finish(entries.sort((a,b) => b.updatedAt-a.updatedAt || a.id.localeCompare(b.id))); return; }
       const p: StoredProject = cursor.value;
       entries.push({ id: p.id, name: p.name, device: p.device, updatedAt: p.updatedAt, thumbnail: p.thumbnail,
-        renderOptions: p.renderOptions, aspect: p.aspect, frameCount: p.frames.length, duration: p.frames.reduce((n,f) => n+f.duration, 0) });
+        renderOptions: p.renderOptions, aspect: p.aspect, firstFrame: p.frames[0], frameCount: p.frames.length, duration: p.frames.reduce((n,f) => n+f.duration, 0) });
       cursor.continue();
     };
   });
