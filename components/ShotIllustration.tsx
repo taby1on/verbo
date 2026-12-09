@@ -1,10 +1,11 @@
 import {useId} from "react";
 import {CANVAS_SIZES, frameView, makePosePatch} from "../shared/editor-presets.mjs";
 import {nominalDeviceHeight} from "../bridge/runtime/camera-layout.mjs";
+import type {PresentedPose} from "../bridge/PhoneStage";
 import type {Aspect, PanelFrame} from "./Panels";
 
 type DiagramFrame = Pick<PanelFrame,"pose"|"rotation"|"scale"|"offset"> & {fold?:number};
-type Props = {pose?:number; frame?:DiagramFrame; aspect?:Aspect; modelId?:string; className?:string};
+type Props = {presented?:PresentedPose|null; pose?:number; frame?:DiagramFrame; aspect?:Aspect; modelId?:string; className?:string};
 type Point = [number,number,number];
 type ProjectPoint = (x:number, y:number, z:number) => Point;
 
@@ -53,14 +54,14 @@ function Face({project, center, width, screen, details=true}:{project:ProjectPoi
   </g>;
 }
 
-export function ShotIllustration({pose=1,frame,aspect,modelId,className}:Props){
+export function ShotIllustration({pose=1,frame,aspect,modelId,className,presented}:Props){
   const id=useId(), key=frame??makePosePatch(pose);
   const [w,h]=aspect?CANVAS_SIZES[aspect]:[200,148];
-  const view=frameView(key,[w,h]), width=148*w/h, height=148;
+  const view=presented?.view??frameView(key,[w,h]), width=148*w/h, height=148;
   const duo=modelId==="iphoneduo";
   const project=projector(view.rotation,view.scale,view.offset,width,height,nominalDeviceHeight(modelId));
   const screen="url(#"+id+")";
-  const fold=duo && frame?.fold!==undefined?Math.max(0,Math.min(1,frame.fold)):1;
+  const fold=Math.max(0,Math.min(1,presented?.fold??frame?.fold??1));
   // Each Duo leaf turns around the center spine. Render the distant leaf first.
   const leaves=duo?[-1,1].map(side=>{
     const angle=side*(1-fold)*Math.PI/2;

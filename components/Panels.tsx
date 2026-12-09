@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from 'react';
 import { CURVES, PALETTES, POSES, REFERENCE_POSE_START } from "../shared/editor-presets.mjs";
 import './Panels.css';
+import type {StagePreview} from '../bridge/PhoneStage';
 import {ShotIllustration} from './ShotIllustration';
 import { useLocale } from './i18n';
 
@@ -69,6 +70,7 @@ function Range({label,value,min=0,max=100,step=1,unit='%',digits=0,onChange}:{
 }
 
 type InspectorProps={
+  preview:StagePreview|null;
   tab:Tab;onTab:(tab:Tab)=>void;frame:PanelFrame;index:number;scene:SceneSettings;
   onScene:(s:SceneSettings)=>void;aspect:Aspect;onAspect:(a:Aspect)=>void;
   onFrame:(patch:Partial<PanelFrame>)=>void;onPose:(pose:number)=>void;
@@ -168,13 +170,21 @@ function CurveEditor({value,onChange}:{value:Curve;onChange:(b:Curve)=>void}) {
   </svg>;
 }
 
-function MotionInspector({frame,index,onFrame,last,modelId,aspect}:InspectorProps) {
+const emptySnapshot=()=>null;
+const emptySubscription=()=>()=>{};
+
+function CurrentShot({preview,frame,aspect,modelId}:Pick<InspectorProps,"preview"|"frame"|"aspect"|"modelId">) {
+  const presented=useSyncExternalStore(preview?.subscribe??emptySubscription,preview?.getSnapshot??emptySnapshot,emptySnapshot);
+  return <Thumb frame={frame} aspect={aspect} modelId={modelId} presented={presented}/>;
+}
+
+function MotionInspector({frame,index,onFrame,last,modelId,aspect,preview}:InspectorProps) {
   const { t } = useLocale();
   const curve=frame.bezier||CURVES[frame.ease];
   return <>
     <section className="op-section op-current"><Heading icon="diamond">{t("当前关键帧", "Current keyframe")}</Heading>
       <div className="op-frame-name"><strong>{'K'+String(index+1).padStart(2,'0')}</strong><span>{t(POSES[frame.pose].name,POSES[frame.pose].en)}</span></div>
-      <div className="op-current-image" style={{aspectRatio:aspect.replace(":","/")}}><Thumb frame={frame} aspect={aspect} modelId={modelId}/></div>
+      <div className="op-current-image" style={{aspectRatio:aspect.replace(":","/")}}><CurrentShot preview={preview} frame={frame} aspect={aspect} modelId={modelId}/></div>
     </section>
     <section className="op-section op-transition"><Heading icon="spline">{last?t("结束停留", "End hold"):t("过渡到下一帧", "Transition to next keyframe")}</Heading>
       <div className="op-duration"><span>{t("时长", "Duration")}</span><NumberField label={t("关键帧时长", "Keyframe duration")} prefix="s" value={frame.duration} min={last?0:.1} max={60} step={.1} digits={1} onChange={duration=>onFrame({duration})}/></div>

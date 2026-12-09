@@ -5,6 +5,11 @@ import type {CSSProperties} from 'react';
 import {useLocale} from '../components/i18n';
 
 export type StageView = {rotation: [number,number,number]; scale:number; offset:[number,number]};
+export type PresentedPose = {view:StageView;fold:number};
+export type StagePreview = {
+  getSnapshot():PresentedPose|null;
+  subscribe(listener:()=>void):()=>void;
+};
 export type StageTransition = {from:string;to:string;progress:number;bezier?:[number,number,number,number];fromView?:Partial<StageView>;toView?:Partial<StageView>};
 export type StageSceneSettings = {key?:number; ambient?:number; focus?:number; range?:number; blur?:number};
 export type StageFrame = {
@@ -21,6 +26,7 @@ export type PhoneStageHandle = {
   seekMedia(seconds:number):Promise<void>;
 };
 type StageAPI = {
+  preview:StagePreview;
   beginCapture(width:number,height:number,supersample:number):void;endCapture():void;
   apply(frame:StageFrame):void;capture(width?:number,height?:number):HTMLCanvasElement;
   setMedia(media:File|Blob|string|null):Promise<void>;seekMedia(seconds:number):Promise<void>;
@@ -28,7 +34,7 @@ type StageAPI = {
 type StageWindow = Window & {offsetStage?:StageAPI;offsetStageError?:string};
 export type PhoneStageProps=StageFrame & {
   modelId?:string;media?:File|Blob|string|null;className?:string;style?:CSSProperties;
-  onReady?:()=>void;onError?:(message:string)=>void;onViewChange?:(view:StageView)=>void;
+  onReady?:(preview:StagePreview)=>void;onError?:(message:string)=>void;onViewChange?:(view:StageView)=>void;
 };
 const aliases:Record<string,string>={air:'iphoneair',p18:'iphone18pro',p18max:'iphone18promax',duo:'iphoneduo',p17:'iphone17',p17pro:'iphone17pro',p17max:'iphone17promax',pad11:'ipadpro11',pad13:'ipadpro13',mini:'ipadmini'};
 
@@ -96,7 +102,7 @@ export const PhoneStage=forwardRef<PhoneStageHandle,PhoneStageProps>(function Ph
     const source=typeof media==='string'?new URL(media,document.baseURI).href:media;
     attached.setMedia(source).then(()=>{
       if(cancelled||runtime.current!==attached)return;
-      attached.apply(latest.current.frame);appliedMedia.current=true;latest.current.onReady?.();
+      attached.apply(latest.current.frame);appliedMedia.current=true;latest.current.onReady?.(attached.preview);
     }).catch((e:unknown)=>{
       if(!cancelled&&runtime.current===attached)fail(e instanceof Error?e.message:String(e));
     });

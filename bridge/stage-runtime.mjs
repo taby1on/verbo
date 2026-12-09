@@ -250,7 +250,25 @@ function start(stage){
       if(!parent.dispatchEvent(forwarded))event.preventDefault();
     }catch{/* The standalone viewer may also be opened in a sandboxed embed. */}
   });
-  const repaint=()=>{lens.draw(settings);dirty=false;return canvas;};
+  let presentedPose=null;
+  const previewListeners=new Set();
+  const preview={
+    getSnapshot:()=>presentedPose,
+    subscribe(listener){
+      previewListeners.add(listener);
+      return ()=>previewListeners.delete(listener);
+    }
+  };
+  function repaint(){
+    lens.draw(settings);
+    dirty=false;
+    const fold=stage.foldController?.available?stage.foldController.snapshot().progress:1;
+    if(!presentedPose || presentedPose.view!==currentView || presentedPose.fold!==fold){
+      presentedPose={view:currentView,fold};
+      for(const listener of previewListeners)listener();
+    }
+    return canvas;
+  }
   const exportCanvas=document.createElement('canvas');
   let captureSession=null;
   const gl=renderer.getContext();
@@ -363,7 +381,7 @@ function start(stage){
   }
   apply({});repaint();
   window.addEventListener('pagehide',()=>{lightingObserver.disconnect();copper.dispose();lens.dispose();},{once:true});
-  return {apply,capture,beginCapture,endCapture,setMedia,seekMedia};
+  return {apply,capture,beginCapture,endCapture,setMedia,seekMedia,preview};
 }
 
 try{

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MotionConfig } from "framer-motion";
-import PhoneStage, {type PhoneStageHandle, type StageView} from "../bridge/PhoneStage";
+import PhoneStage, {type PhoneStageHandle, type StageView, type StagePreview} from "../bridge/PhoneStage";
 import { Inspector, Timeline, frameTime, timelineDuration, makePosePatch, type Tab } from "./Panels";
 import { Header, Rail, Icon, PreviewHeader, type Layer, type Anchor } from "./Chrome";
 import { StudioFlows, type ExportFormat } from "./Flows";
@@ -37,7 +37,8 @@ export default function Studio(){
   const [home,setHome]=useState(true),[tab,setTab]=useState<Tab>("pose"),[layer,setLayer]=useState<Layer>("device");
   const [time,setTime]=useState(1), [playing,setPlaying]=useState(false), [loop,setLoop]=useState(false);
   const [kind,setKind]=useState<Popup>(null),[anchor,setAnchor]=useState<Anchor>(),[tool,setTool]=useState<Tool>("pointer"),[zoom,setZoom]=useState("适合");
-  const [stageReady,setStageReady]=useState(false),[notice,setNotice]=useState("");
+  const [preview,setPreview]=useState<StagePreview|null>(null),[notice,setNotice]=useState("");
+  const stageReady=Boolean(preview);
   const [box,setBox]=useState([1,1]),[immersive,setImmersive]=useState(false);
   const area=useRef<HTMLDivElement>(null), viewport=useRef<HTMLElement>(null),stage=useRef<PhoneStageHandle>(null),exporting=useRef(false);
   const timeRef=useRef(1);
@@ -103,13 +104,13 @@ export default function Studio(){
     setPlaying(false);setKind(null);
     try{
       if(!await library.showLibrary(captureCover()))return;
-      setHome(true);setStageReady(false);history.replaceState(null,"","#home");
+      setHome(true);setPreview(null);history.replaceState(null,"","#home");
     }catch(error){notify(errorText(error,tr("无法保存工程","Couldn’t save the project")));}
   }
   async function openProject(load:()=>Promise<Project|undefined>){
     try{
       if(!await library.enterProject(load))return;
-      setPlaying(false);setStageReady(false);
+      setPlaying(false);setPreview(null);
       setTab("pose");setLayer("device");setKind(null);setTool("pointer");setZoom("适合");
       setHome(false);history.replaceState(null,"","#workspace");
     }catch(error){notify(errorText(error,tr("无法打开工程","Couldn’t open the project")));}
@@ -161,7 +162,7 @@ export default function Studio(){
   }
   async function upload(file:File){
     if(!/^(image|video)\//.test(file.type))throw new Error(tr("请选择图片或视频文件","Choose an image or video file"));
-    setStageReady(false);patch({media:file});setHome(false);setPlaying(false);setKind(null);setLayer("screen");
+    setPreview(null);patch({media:file});setHome(false);setPlaying(false);setKind(null);setLayer("screen");
   }
   async function importProject(type:"figma"|"github",url:string){
     const u=new URL(url);
@@ -186,8 +187,8 @@ export default function Studio(){
       }
     }finally{exporting.current=false;}
   }
-  const commonFlow=<StudioFlows kind={kind} onClose={()=>{if(!exporting.current)setKind(null)}} model={p.device} color={p.color} onDevice={(device,color)=>{if(device!==p.device)setStageReady(false);patch({device,color});setLayer("device");setTab("pose");}}
-    onUpload={upload} onApplySample={()=>{if(p.media)setStageReady(false);patch({media:null});setHome(false);setKind(null);}}
+  const commonFlow=<StudioFlows kind={kind} onClose={()=>{if(!exporting.current)setKind(null)}} model={p.device} color={p.color} onDevice={(device,color)=>{if(device!==p.device)setPreview(null);patch({device,color});setLayer("device");setTab("pose");}}
+    onUpload={upload} onApplySample={()=>{if(p.media)setPreview(null);patch({media:null});setHome(false);setKind(null);}}
     onImportProject={importProject} onExport={doExport} shot={index} time={t} width={outputSize[0]} height={outputSize[1]} projectName={p.name} renderOptions={p.renderOptions} onRenderOptions={renderOptions=>patch({renderOptions})}
     asset={{name:p.media?.name??"After Hours.jpg",detail:media.detail,preview:p.media?.type.startsWith("video/")?undefined:media.url}} anchor={anchor}/>;
   return <MotionConfig reducedMotion="user">
@@ -204,7 +205,7 @@ export default function Studio(){
               {library.ready && p.device && <PhoneStage ref={stage} modelId={p.device} media={p.media??"/scenes/poster.jpg"} shotId={sample.shotId} view={sample.view}
                 fold={sample.fold} previewCue={stageReady ? previewCue : 0} {...stageAppearance(p)}
                 mediaTime={t} playing={playing} interaction={tool==="pointer"?"none":tool}
-                onReady={()=>setStageReady(true)} onError={()=>setStageReady(false)} onViewChange={stageViewChanged}/>}
+                onReady={setPreview} onError={()=>setPreview(null)} onViewChange={stageViewChanged}/>}
             </div>
           </div></div>
           <div className="stage-tools"><button type="button" className="tools-circle" onClick={play} title={playing?tr("暂停","Pause"):tr("播放","Play")} aria-label={playing?tr("暂停预览","Pause preview"):tr("播放预览","Play preview")}>{playing?<span className="pause-mark"/>:<Icon name="stage-img1" size={16}/>}</button>
@@ -213,7 +214,7 @@ export default function Studio(){
             <button className="tools-circle" title={tr("全屏","Full screen")} aria-label={tr("全屏","Full screen")} onClick={full}><Icon name="stage-imgIconExpand"/></button>
           </div>
         </section>
-        <Inspector modelId={p.device} frame={f} index={index} last={index===p.frames.length-1} scene={p.scene} onScene={scene=>patch({scene})} tab={tab} onTab={setTab} aspect={p.aspect} onAspect={aspect=>patch({aspect})}
+        <Inspector preview={preview} modelId={p.device} frame={f} index={index} last={index===p.frames.length-1} scene={p.scene} onScene={scene=>patch({scene})} tab={tab} onTab={setTab} aspect={p.aspect} onAspect={aspect=>patch({aspect})}
           onFrame={changeFrame} onPose={pose=>changeFrame(makePosePatch(pose),true)} fold={p.device==="iphoneduo"?f.fold??1:undefined} onFold={fold=>changeFrame({fold})}/>
         <Timeline fps={p.renderOptions.fps} modelId={p.device} aspect={p.aspect} frames={p.frames} index={index} time={t} playing={playing} loop={loop} onSelect={select} onSeek={seek} onPlay={play} onLoop={()=>setLoop(!loop)} onAdd={addFrame}/>
       </main>
