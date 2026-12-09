@@ -276,10 +276,9 @@ export function StudioFlows(props:FlowProps) {
       if(isZoom && trigger)setZoomAnchor(trigger.getBoundingClientRect());
     };
     update();
-    const focus=window.requestAnimationFrame(()=>{
-      const selected=isZoom?dialog.current?.querySelector<HTMLElement>('[aria-selected="true"]'):null;
-      (selected??dialog.current)?.focus({preventScroll:true});
-    });
+    const selected=isZoom?dialog.current?.querySelector<HTMLElement>('[aria-selected="true"]'):null;
+    if(selected)selected.focus({preventScroll:true});
+    const focus=selected?undefined:window.requestAnimationFrame(()=>dialog.current?.focus({preventScroll:true}));
     let restoreFocus=true;
     function key(e:KeyboardEvent){
       if(e.key==="Escape"){e.stopPropagation();close.current();return}
@@ -299,7 +298,7 @@ export function StudioFlows(props:FlowProps) {
     if(isZoom)window.addEventListener("scroll",update,true);
     document.addEventListener("keydown",key,true);
     return ()=>{
-      window.cancelAnimationFrame(focus);
+      if(focus!==undefined)window.cancelAnimationFrame(focus);
       window.removeEventListener("resize",update);
       if(isZoom)window.removeEventListener("scroll",update,true);
       document.removeEventListener("keydown",key,true);
