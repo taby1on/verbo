@@ -1,19 +1,23 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import type { CSSProperties, FormEvent, ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties, FormEvent, ReactNode, RefObject } from "react";
+import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { useLocale } from "./i18n";
 import { FRAME_RATES, QUALITIES, RESOLUTIONS, type RenderOptions } from "./render-options";
 import { loadDeviceCatalog } from "./device-catalog";
 import "./Flows.css";
 
-export type FlowKind = "import" | "project" | "device" | "export" | null;
+export type FlowKind = "import" | "project" | "device" | "export" | "zoom" | null;
 export type FlowAnchor = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
 export type ExportFormat = "png" | "jpeg" | "mp4" | "verb";
 type Source = "figma" | "github";
 type FlowProps = {
   kind: FlowKind;
+  zoom:string;
+  onZoom:(value:string)=>void;
+  zoomButton:RefObject<HTMLButtonElement|null>;
   onClose: () => void;
   model: string;
   color: string;
@@ -213,9 +217,39 @@ function Export({onClose,onExport,shot,time,width,height,projectName="After Hour
   </>;
 }
 
+const zoomLevels=["适合","50%","75%","100%","125%"];
+
+function ZoomOptions({zoom,onZoom,onClose}:Pick<FlowProps,"zoom"|"onZoom"|"onClose">) {
+  const {t}=useLocale();
+  return zoomLevels.map((level,index)=>
+    <button key={level} type="button" role="option" aria-selected={level===zoom} tabIndex={-1}
+      onClick={()=>{onZoom(level);onClose();}} onKeyDown={e=>{
+        const last=zoomLevels.length-1;
+        let next=index;
+        switch(e.key){
+          case "ArrowDown": next=Math.min(last,index+1);break;
+          case "ArrowUp": next=Math.max(0,index-1);break;
+          case "Home": next=0;break;
+          case "End": next=last;break;
+          default:return;
+        }
+        e.preventDefault();e.stopPropagation();
+        e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="option"]')[next]?.focus();
+      }}>
+      <span>{level==="适合"?t("适合","Fit"):level}</span>
+      {level===zoom&&<Icon name="check" size={14}/>}
+    </button>);
+}
+
 function position(kind:NonNullable<FlowKind>,anchor:FlowAnchor|null|undefined,w:number,h:number):CSSProperties {
-  const width=Math.min(w-24,kind==="device"?362:316), max=(v:number,min:number,upper:number)=>Math.max(min,Math.min(v,upper));
+  const width=Math.min(w-24,kind==="zoom"?132:kind==="device"?362:316), max=(v:number,min:number,upper:number)=>Math.max(min,Math.min(v,upper));
   let x=14,y=284, height=210;
+  if(kind==="zoom" && anchor){
+    height=zoomLevels.length*32+12;
+    x=anchor.right-width;
+    y=anchor.bottom+6;
+    if(y+height>h-8 && anchor.top>=height+14)y=anchor.top-height-6;
+  }
   if(kind==="export"){x=w-width-20;y=59;height=386}
   if(kind==="import"){x=16;y=120;height=198;if(anchor){x=anchor.left>w/2?anchor.right-width:16;y=anchor.bottom+10}}
   if(kind==="project"&&anchor){x=anchor.left+2;y=anchor.bottom+10}
@@ -223,36 +257,71 @@ function position(kind:NonNullable<FlowKind>,anchor:FlowAnchor|null|undefined,w:
   return {left:max(x,12,w-width-12),top:max(y,8,h-height-8),width,maxHeight:h-16};
 }
 const popIn={
-  device:{scale:.82,x:-14,y:13.86},import:{scale:.84,x:26.88,y:-9},
+  zoom:{scale:.96,x:0,y:-3},device:{scale:.82,x:-14,y:13.86},import:{scale:.84,x:26.88,y:-9},
   project:{scale:.84,x:15.04,y:-9},export:{scale:.84,x:47.68,y:-8}
 };
 export function StudioFlows(props:FlowProps) {
   const {t}=useLocale();
   const reduced=useReducedMotion();
   const [size,setSize]=useState([1440,944]);
+  const [zoomAnchor,setZoomAnchor]=useState<FlowAnchor|null>(null);
   const dialog=useRef<HTMLDivElement>(null),close=useRef(props.onClose);
   useEffect(()=>{close.current=props.onClose},[props.onClose]);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if(!props.kind)return;
-    const update=()=>setSize([window.innerWidth,window.innerHeight]);update();
-    const trigger=document.activeElement instanceof HTMLElement?document.activeElement:null;
-    const focus=window.requestAnimationFrame(()=>dialog.current?.focus());
+    const isZoom=props.kind==="zoom";
+    const trigger=isZoom?props.zoomButton.current:(document.activeElement instanceof HTMLElement?document.activeElement:null);
+    const update=()=>{
+      setSize([window.innerWidth,window.innerHeight]);
+      if(isZoom && trigger)setZoomAnchor(trigger.getBoundingClientRect());
+    };
+    update();
+    const focus=window.requestAnimationFrame(()=>{
+      const selected=isZoom?dialog.current?.querySelector<HTMLElement>('[aria-selected="true"]'):null;
+      (selected??dialog.current)?.focus({preventScroll:true});
+    });
+    let restoreFocus=true;
     function key(e:KeyboardEvent){
       if(e.key==="Escape"){e.stopPropagation();close.current();return}
       if(e.key!=="Tab"||!dialog.current)return;
+      if(isZoom){
+        restoreFocus=false;
+        trigger?.focus({preventScroll:true});
+        close.current();
+        return;
+      }
       const targets=Array.from(dialog.current.querySelectorAll<HTMLElement>("button:not(:disabled),select:not(:disabled),input:not([hidden]):not(:disabled)"));
       const first=targets[0],last=targets.at(-1);
       if(e.shiftKey&&(document.activeElement===first||document.activeElement===dialog.current)){e.preventDefault();last?.focus()}
       if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
     }
-    window.addEventListener("resize",update);document.addEventListener("keydown",key,true);
-    return ()=>{window.cancelAnimationFrame(focus);window.removeEventListener("resize",update);document.removeEventListener("keydown",key,true);trigger?.focus({preventScroll:true})};
-  },[props.kind]);
+    window.addEventListener("resize",update);
+    if(isZoom)window.addEventListener("scroll",update,true);
+    document.addEventListener("keydown",key,true);
+    return ()=>{
+      window.cancelAnimationFrame(focus);
+      window.removeEventListener("resize",update);
+      if(isZoom)window.removeEventListener("scroll",update,true);
+      document.removeEventListener("keydown",key,true);
+      if(restoreFocus)trigger?.focus({preventScroll:true});
+    };
+  },[props.kind,props.zoomButton]);
   if(!props.kind)return null;
   const kind=props.kind;
-  return <div className="of-scrim" onPointerDown={e=>{if(e.target===e.currentTarget)props.onClose()}}>
-    <motion.div role="dialog" aria-modal="true" aria-label={{device:t("设备模型","Device model"),export:t("导出作品","Export"),project:t("导入项目链接","Import a project link"),import:t("导入素材","Import media")}[kind]} tabIndex={-1} ref={dialog} key={kind} className={"of-popup of-"+kind} initial={reduced?false:{opacity:.05,...popIn[kind]}} animate={{scale:1,x:0,y:0,opacity:1}} transition={{duration:reduced?0:.34,delay:reduced?0:.01,ease:[.18,.88,.24,1.31]}} style={{...position(kind,props.anchor,size[0],size[1]),transformOrigin:"top left"}}>
-      {kind==="export"?<Export {...props}/>:kind==="device"?<Device {...props}/>:kind==="project"?<ProjectImport {...props}/>:<ImportFile {...props}/>}
+  const isZoom=kind==="zoom";
+  const label={
+    zoom:t("预览比例","Preview zoom"),device:t("设备模型","Device model"),export:t("导出作品","Export"),
+    project:t("导入项目链接","Import a project link"),import:t("导入素材","Import media")
+  }[kind];
+  const popup=<div className="of-scrim" onPointerDown={e=>{if(e.target===e.currentTarget)props.onClose()}}>
+    <motion.div ref={dialog} key={kind} tabIndex={-1} className={"of-popup of-"+kind}
+      id={isZoom?"studio-zoom-options":undefined} role={isZoom?"listbox":"dialog"}
+      aria-label={label} aria-modal={isZoom?undefined:true}
+      initial={reduced?false:{opacity:.05,...popIn[kind]}} animate={{scale:1,x:0,y:0,opacity:1}}
+      transition={{duration:reduced ? 0 : isZoom ? .14 : .34,delay:reduced ? 0 : .01,ease:[.18,.88,.24,1.31]}}
+      style={{...position(kind,isZoom?zoomAnchor:props.anchor,size[0],size[1]),transformOrigin:isZoom?"top right":"top left"}}>
+      {isZoom?<ZoomOptions {...props}/>:kind==="export"?<Export {...props}/>:kind==="device"?<Device {...props}/>:kind==="project"?<ProjectImport {...props}/>:<ImportFile {...props}/>}
     </motion.div>
   </div>;
+  return isZoom && document.fullscreenElement?createPortal(popup,document.fullscreenElement):popup;
 }

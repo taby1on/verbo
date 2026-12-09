@@ -56,11 +56,17 @@ export function Rail({project,layer,sourceUrl,detail,onLayer,onTab,onPopup,outpu
     <div className="rail-output"><div><Icon name="side-imgIconMonitor" size={15}/>{t("输出画布","Output canvas")}</div><dl><dt>{w} × {h}</dt><dd>{project.aspect}</dd><dt>{t("帧率","Frame rate")}</dt><dd>{fps} fps</dd></dl></div>
   </aside>
 }
-export function PreviewHeader({name,saved,aspect,zoom,onZoom,outputSize,fps=30}:OutputMeta & {name:string;saved:string;aspect:Aspect;zoom:string;onZoom:(v:string)=>void}){
+export function PreviewHeader({name,saved,aspect,zoom,zoomOpen,onOpenZoom,outputSize,fps=30}:OutputMeta & {name:string;saved:string;aspect:Aspect;zoom:string;zoomOpen:boolean;onOpenZoom:(button:HTMLButtonElement)=>void}){
   const {t}=useLocale();
   const [w,h]=outputSize??sizes[aspect];
   return <div className="preview-heading"><div className="breadcrumbs"><Icon name="stage-imgIconFolderOpen"/><span>{t("工作区","Workspace")}</span><Icon name="stage-imgIconChevronRight" size={13}/><b>{name}</b><small><Icon name="stage-imgIconCheck" size={13}/>{saved}</small></div>
     <div className="preview-meta"><Icon name="stage-imgIconFrame"/><strong>{t("画布预览","Canvas preview")}</strong><code>{aspect}　/　{w} × {h}　/　{fps} fps</code></div>
-    <label className="preview-zoom"><select value={zoom} onChange={e=>onZoom(e.target.value)} aria-label={t("预览比例","Preview zoom")}>{["适合","50%","75%","100%","125%"].map(k=><option key={k} value={k}>{k==="适合"?t("适合","Fit"):k}</option>)}</select><Icon name="stage-imgIconChevronDown" size={13}/></label>
+    <button type="button" className="preview-zoom" aria-label={t("预览比例","Preview zoom")} aria-haspopup="listbox"
+      aria-describedby="studio-zoom-value" aria-expanded={zoomOpen} aria-controls={zoomOpen?"studio-zoom-options":undefined}
+      onClick={e=>onOpenZoom(e.currentTarget)} onKeyDown={e=>{
+        if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();onOpenZoom(e.currentTarget);}
+      }}>
+      <span id="studio-zoom-value">{zoom==="适合"?t("适合","Fit"):zoom}</span><Icon name="stage-imgIconChevronDown" size={13}/>
+    </button>
   </div>;
 }

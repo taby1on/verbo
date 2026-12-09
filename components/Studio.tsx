@@ -5,7 +5,7 @@ import { MotionConfig } from "framer-motion";
 import PhoneStage, {type PhoneStageHandle, type StageView, type StagePreview} from "../bridge/PhoneStage";
 import { Inspector, Timeline, frameTime, timelineDuration, makePosePatch, type Tab } from "./Panels";
 import { Header, Rail, Icon, PreviewHeader, type Layer, type Anchor } from "./Chrome";
-import { StudioFlows, type ExportFormat } from "./Flows";
+import { StudioFlows, type ExportFormat, type FlowKind } from "./Flows";
 import { ProjectHome } from "./ProjectHome";
 import {loadDeviceCatalog} from "./device-catalog";
 import { useLocale } from "./i18n";
@@ -14,7 +14,6 @@ import { stageAppearance } from "./stage-appearance";
 import { renderDimensions } from "./render-options";
 import { newProject, readProject, frameView, atTime, sizes, type Key, type Project } from "./project";
 
-type Popup="device"|"import"|"export"|"project"|null;
 type Tool="pointer"|"pan"|"orbit"|"zoom";
 const tools: [Tool,string,string,string][]=[["pointer","选择","Select","stage-imgIconMousePointer2"],["pan","平移","Pan","stage-imgIconHand"],["orbit","旋转","Orbit","stage-imgIconRotate3D"],["zoom","缩放","Zoom","stage-imgIconZoomIn"]];
 const mediaDetails=(f:File|null)=>f?(f.type.split("/")[1]??"素材").toUpperCase():"JPEG  ·  620 × 1320";
@@ -36,12 +35,13 @@ export default function Studio(){
   const saved={saved:tr("已保存","Saved"),saving:tr("保存中","Saving…"),failed:tr("未保存","Not saved")}[library.saveState];
   const [home,setHome]=useState(true),[tab,setTab]=useState<Tab>("pose"),[layer,setLayer]=useState<Layer>("device");
   const [time,setTime]=useState(1), [playing,setPlaying]=useState(false), [loop,setLoop]=useState(false);
-  const [kind,setKind]=useState<Popup>(null),[anchor,setAnchor]=useState<Anchor>(),[tool,setTool]=useState<Tool>("pointer"),[zoom,setZoom]=useState("适合");
+  const [kind,setKind]=useState<FlowKind>(null),[anchor,setAnchor]=useState<Anchor>(),[tool,setTool]=useState<Tool>("pointer"),[zoom,setZoom]=useState("适合");
   const [preview,setPreview]=useState<StagePreview|null>(null),[notice,setNotice]=useState("");
   const stageReady=Boolean(preview);
   const [box,setBox]=useState([1,1]),[immersive,setImmersive]=useState(false);
   const area=useRef<HTMLDivElement>(null), viewport=useRef<HTMLElement>(null),stage=useRef<PhoneStageHandle>(null),exporting=useRef(false);
   const timeRef=useRef(1);
+  const zoomButton=useRef<HTMLButtonElement|null>(null);
   const [previewCue,setPreviewCue]=useState(0);
   const media=useMedia(p.media),duration=timelineDuration(p.frames),t=Math.min(duration,time),sample=atTime(p.frames,t,p.aspect),index=sample.index,f=p.frames[index];
   const [w,h]=sizes[p.aspect], ratio=w/h, fitWidth=Math.max(1,Math.min(box[0],box[1]*ratio)), factor=zoom==="适合"?1:parseInt(zoom,10)/100;
@@ -144,7 +144,7 @@ export default function Studio(){
   useEffect(()=>{
     if(!hostedLink) importAgentLink();
   },[agentLink,hostedLink,library.ready,library.busy,kind,openProject]);
-  function popup(which:Popup,rect?:Anchor){setPlaying(false);setAnchor(rect);setKind(k=>k===which?null:which);}
+  function popup(which:FlowKind,rect?:Anchor){setPlaying(false);setAnchor(rect);setKind(k=>k===which?null:which);}
   function full(){if(!viewport.current)return;if(document.fullscreenElement)void document.exitFullscreen();else if(immersive)setImmersive(false);else if(viewport.current.requestFullscreen)void viewport.current.requestFullscreen().catch(()=>setImmersive(true));else setImmersive(true);}
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
@@ -187,7 +187,7 @@ export default function Studio(){
       }
     }finally{exporting.current=false;}
   }
-  const commonFlow=<StudioFlows kind={kind} onClose={()=>{if(!exporting.current)setKind(null)}} model={p.device} color={p.color} onDevice={(device,color)=>{if(device!==p.device)setPreview(null);patch({device,color});setLayer("device");setTab("pose");}}
+  const commonFlow=<StudioFlows kind={kind} zoom={zoom} onZoom={setZoom} zoomButton={zoomButton} onClose={()=>{if(!exporting.current)setKind(null)}} model={p.device} color={p.color} onDevice={(device,color)=>{if(device!==p.device)setPreview(null);patch({device,color});setLayer("device");setTab("pose");}}
     onUpload={upload} onApplySample={()=>{if(p.media)setPreview(null);patch({media:null});setHome(false);setKind(null);}}
     onImportProject={importProject} onExport={doExport} shot={index} time={t} width={outputSize[0]} height={outputSize[1]} projectName={p.name} renderOptions={p.renderOptions} onRenderOptions={renderOptions=>patch({renderOptions})}
     asset={{name:p.media?.name??"After Hours.jpg",detail:media.detail,preview:p.media?.type.startsWith("video/")?undefined:media.url}} anchor={anchor}/>;
@@ -199,7 +199,8 @@ export default function Studio(){
       <main className="studio-grid">
         <Rail project={p} outputSize={outputSize} fps={p.renderOptions.fps} sourceUrl={media.url} detail={media.detail} layer={layer} onLayer={setLayer} onTab={setTab} onPopup={popup}/>
         <section className={"studio-viewport"+(immersive?" immersive":"")} ref={viewport} aria-label={tr("画布预览","Canvas preview")}>
-          <PreviewHeader outputSize={outputSize} fps={p.renderOptions.fps} name={p.name} saved={saved} aspect={p.aspect} zoom={zoom} onZoom={setZoom}/>
+          <PreviewHeader outputSize={outputSize} fps={p.renderOptions.fps} name={p.name} saved={saved} aspect={p.aspect} zoom={zoom} zoomOpen={kind==="zoom"}
+            onOpenZoom={button=>{zoomButton.current=button;setKind("zoom");}}/>
           <div className="preview-well"><div className="preview-available" ref={area}>
             <div className="render-mat" style={{width:fitWidth*factor,height:fitWidth/ratio*factor}}>
               {library.ready && p.device && <PhoneStage ref={stage} modelId={p.device} media={p.media??"/scenes/poster.jpg"} shotId={sample.shotId} view={sample.view}
