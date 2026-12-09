@@ -8,6 +8,7 @@ const designShots={
   detail:[[-22,-39,-19],1.55,[.53,.58]],glide:[[28,43,29],.96,[.47,.5]],
   edge:[[9,-64,6],1.05,[.49,.5]],rest:[[-15,18,-9],.99,[.5,.49]]
 };
+const selectionDurationMs=460;
 const rad=THREE.MathUtils.degToRad,deg=THREE.MathUtils.radToDeg,clamp=THREE.MathUtils.clamp;
 function asView(id){
   const [rotation,scale,offset]=designShots[id]||designShots.front;
@@ -112,6 +113,8 @@ function start(stage){
   const copper=copperTexture(),lens=createLensPass(stage);
   let currentView=asView('front'),frame={},drag=null,interactive='orbit',mediaId=0,dirty=true;
   let lastPose='',lastSurface='',background='copper',settings={key:.72,ambient:.38,focus:.4,range:.85,blur:.34};
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let cameraMove=null;
   const materialColors=new Map();
   model.traverse(object=>{
     const materials=Array.isArray(object.material)?object.material:[object.material];
@@ -139,7 +142,23 @@ function start(stage){
     else if(/^#[a-f0-9]{6}$/i.test(value))stage.studio.setColor(value);
     else stage.studio.set(value);
   }
+  function seekFold(value){
+    const hinge=stage.foldController;
+    if(typeof value==='number' && hinge?.available && Math.abs(hinge.snapshot().progress-value)>1e-7){
+      hinge.seek(value);dirty=true;
+    }
+  }
+  function advanceCameraMove(now){
+    const move=cameraMove;
+    move.start??=now;
+    const elapsed=clamp((now-move.start)/selectionDurationMs,0,1);
+    const t=evaluateTransitionEase(elapsed,{ease:'smooth'});
+    project(blendViews(move.from,move.to,t));
+    if(move.fromFold!==undefined)seekFold(THREE.MathUtils.lerp(move.fromFold,move.toFold,t));
+    if(elapsed===1)cameraMove=null;
+  }
   function apply(next){
+    const selected=next.previewCue && next.previewCue!==frame.previewCue;
     frame={...frame,...next};
     interactive=frame.interaction||'orbit';
     const surface=JSON.stringify([frame.background,frame.color,frame.sceneSettings]);
@@ -153,10 +172,15 @@ function start(stage){
       lastSurface=surface;dirty=true;
     }
     const id=frame.shotId||'front',tr=frame.transition;
-    const key=JSON.stringify([id,frame.view,tr,canvas.clientWidth,canvas.clientHeight]);
+    const key=JSON.stringify([id,frame.view,tr,frame.fold,frame.previewCue]);
     const poseChanged=key!==lastPose;
     if(poseChanged){
-      if(tr && ((tr.fromView && tr.toView) || (designShots[tr.from] && designShots[tr.to]))){
+      cameraMove=null;
+      if(selected && frame.view && !frame.playing && !tr && !reducedMotion.matches){
+        cameraMove={from:currentView,to:{...asView(id),...frame.view},start:null,
+          fromFold:stage.foldController?.available?stage.foldController.snapshot().progress:undefined,
+          toFold:frame.fold??1};
+      }else if(tr && ((tr.fromView && tr.toView) || (designShots[tr.from] && designShots[tr.to]))){
         const t=evaluateTransitionEase(tr.progress,{bezier:tr.bezier||[.4,0,.2,1]});
         project(blendViews({...asView(tr.from),...tr.fromView},{...asView(tr.to),...tr.toView},t));
       }else if(tr&&!designShots[tr.from]&&!designShots[tr.to]){
@@ -171,7 +195,7 @@ function start(stage){
       lastPose=key;dirty=true;
     }
     if(surfaceChanged||poseChanged)backgroundFor(background);
-    if(typeof next.fold==='number'&&stage.foldController?.available&&Math.abs(stage.foldController.snapshot().progress-next.fold)>.00001){stage.foldController.seek(next.fold);dirty=true;}
+    if(!cameraMove)seekFold(frame.fold);
     const video=stage.video();
     if(video&&('mediaTime' in next||'playing' in next)){
       if(Number.isFinite(frame.mediaTime)){
@@ -183,7 +207,7 @@ function start(stage){
     }
   }
   function notify(view){
-    frame={...frame,transition:undefined,view};
+    frame={...frame,previewCue:0,transition:undefined,view};
     apply(frame);
     window.dispatchEvent(new CustomEvent('stage-view-change',{detail:view}));
   }
@@ -211,7 +235,8 @@ function start(stage){
   window.addEventListener('resize',()=>{
     // The base viewer re-fits its viewport on every resize, including layout
     // notifications that leave its integer CSS dimensions unchanged.
-    lastPose='';apply(frame);
+    if(cameraMove)project(currentView);
+    else {lastPose='';apply(frame);}
   });
   window.addEventListener('keydown',event=>{
     if(window.parent===window||event.defaultPrevented||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
@@ -289,7 +314,11 @@ function start(stage){
     lightingPanelOpen=open;
   });
   lightingObserver.observe(document.body,{childList:true});
-  renderer.setAnimationLoop(()=>{if(!captureSession&&(dirty||lightingPanelOpen||stage.video()&&!stage.video().paused))repaint();});
+  renderer.setAnimationLoop(now=>{
+    if(captureSession)return;
+    if(cameraMove)advanceCameraMove(now);
+    if(dirty||lightingPanelOpen||stage.video()&&!stage.video().paused)repaint();
+  });
   async function setMedia(value){
     const id=++mediaId;stage.clearMedia();dirty=true;
     if(!value)return;

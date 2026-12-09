@@ -41,6 +41,7 @@ export default function Studio(){
   const [box,setBox]=useState([1,1]),[immersive,setImmersive]=useState(false);
   const area=useRef<HTMLDivElement>(null), viewport=useRef<HTMLElement>(null),stage=useRef<PhoneStageHandle>(null),exporting=useRef(false);
   const timeRef=useRef(1);
+  const [previewCue,setPreviewCue]=useState(0);
   const media=useMedia(p.media),duration=timelineDuration(p.frames),t=Math.min(duration,time),sample=atTime(p.frames,t,p.aspect),index=sample.index,f=p.frames[index];
   const [w,h]=sizes[p.aspect], ratio=w/h, fitWidth=Math.max(1,Math.min(box[0],box[1]*ratio)), factor=zoom==="适合"?1:parseInt(zoom,10)/100;
   const outputSize=renderDimensions(p.aspect,p.renderOptions.resolution);
@@ -49,7 +50,7 @@ export default function Studio(){
   useEffect(()=>{document.title=home?"Offset Studio":p.name+" · Offset Studio";},[home,p.name]);
   useEffect(()=>{if(location.hash==="#workspace")setHome(false);},[]);
   useEffect(()=>{
-    if(library.ready)setTime(frameTime(p.frames,Math.min(1,p.frames.length-1)));
+    if(library.ready){setPreviewCue(0);setTime(frameTime(p.frames,Math.min(1,p.frames.length-1)));}
     // A saved project reopens on its first camera transition.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[library.ready,p.id]);
@@ -60,14 +61,21 @@ export default function Studio(){
     const tick=(now:number)=>{const elapsed=offset+(now-start)/1000;if(elapsed>=duration&&!loop){setTime(duration);setPlaying(false);return;}setTime(loop?elapsed%duration:elapsed);id=requestAnimationFrame(tick)};
     id=requestAnimationFrame(tick);return()=>cancelAnimationFrame(id);
   },[playing,duration,loop]);
-  function play(){if(exporting.current||!duration)return;if(!playing&&t>=duration-.001){timeRef.current=0;setTime(0)}setPlaying(v=>!v);}
-  function select(i:number,showMotion=true){setPlaying(false);setTime(frameTime(p.frames,Math.max(0,Math.min(p.frames.length-1,i))));if(showMotion)setTab("motion");}
-  function seek(seconds:number){setPlaying(false);setTime(Math.min(duration,Math.max(0,seconds)))}
+  function play(){if(exporting.current||!duration)return;setPreviewCue(0);if(!playing&&t>=duration-.001){timeRef.current=0;setTime(0)}setPlaying(v=>!v);}
+  function select(i:number,showMotion=true){
+    const target=frameTime(p.frames,Math.max(0,Math.min(p.frames.length-1,i)));
+    if(target!==t && stage.current?.ready())setPreviewCue(cue=>cue+1);
+    setPlaying(false);setTime(target);
+    if(showMotion)setTab("motion");
+  }
+  function seek(seconds:number){setPreviewCue(0);setPlaying(false);setTime(Math.min(duration,Math.max(0,seconds)))}
   function patch(v:Partial<Project>){library.edit(prev=>({...prev,...v}));}
-  function changeFrame(delta:Partial<Key>){
+  function changeFrame(delta:Partial<Key>,animate=false){
+    setPreviewCue(cue=>animate && stageReady ? cue+1 : 0);
     setPlaying(false);setTime(frameTime(p.frames,index));library.edit(prev=>({...prev,frames:prev.frames.map((k,i)=>i===index?{...k,...delta}:k)}));
   }
   function addFrame(){
+    setPreviewCue(0);
     const id=crypto.randomUUID(), frames=p.frames.map(k=>({...k}));
     const insert=index+1, prior=frames[index];
     if(!prior.duration)prior.duration=1;
@@ -163,7 +171,7 @@ export default function Studio(){
   }
   async function doExport(format:ExportFormat,name:string){
     if(exporting.current||library.busy)throw Error(tr("请稍后重试。","Try again in a moment."));
-    setPlaying(false);exporting.current=true;
+    setPreviewCue(0);setPlaying(false);exporting.current=true;
     try{
       if(format==="verb"){
         const {createVerb}=await import("./verb");
@@ -194,7 +202,7 @@ export default function Studio(){
           <div className="preview-well"><div className="preview-available" ref={area}>
             <div className="render-mat" style={{width:fitWidth*factor,height:fitWidth/ratio*factor}}>
               {library.ready && p.device && <PhoneStage ref={stage} modelId={p.device} media={p.media??"/scenes/poster.jpg"} shotId={sample.shotId} view={sample.view}
-                fold={sample.fold} {...stageAppearance(p)}
+                fold={sample.fold} previewCue={stageReady ? previewCue : 0} {...stageAppearance(p)}
                 mediaTime={t} playing={playing} interaction={tool==="pointer"?"none":tool}
                 onReady={()=>setStageReady(true)} onError={()=>setStageReady(false)} onViewChange={stageViewChanged}/>}
             </div>
@@ -206,7 +214,7 @@ export default function Studio(){
           </div>
         </section>
         <Inspector modelId={p.device} frame={f} index={index} last={index===p.frames.length-1} scene={p.scene} onScene={scene=>patch({scene})} tab={tab} onTab={setTab} aspect={p.aspect} onAspect={aspect=>patch({aspect})}
-          onFrame={changeFrame} onPose={pose=>changeFrame(makePosePatch(pose))} fold={p.device==="iphoneduo"?f.fold??1:undefined} onFold={fold=>changeFrame({fold})}/>
+          onFrame={changeFrame} onPose={pose=>changeFrame(makePosePatch(pose),true)} fold={p.device==="iphoneduo"?f.fold??1:undefined} onFold={fold=>changeFrame({fold})}/>
         <Timeline fps={p.renderOptions.fps} modelId={p.device} aspect={p.aspect} frames={p.frames} index={index} time={t} playing={playing} loop={loop} onSelect={select} onSeek={seek} onPlay={play} onLoop={()=>setLoop(!loop)} onAdd={addFrame}/>
       </main>
     </div>}

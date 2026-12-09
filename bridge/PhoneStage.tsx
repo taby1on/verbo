@@ -10,7 +10,7 @@ export type StageSceneSettings = {key?:number; ambient?:number; focus?:number; r
 export type StageFrame = {
   shotId?:string;view?:Partial<StageView>;transition?:StageTransition|null;background?:string;color?:string;
   interaction?:'orbit'|'pan'|'zoom'|'none';fold?:number;sceneSettings?:StageSceneSettings;
-  mediaTime?:number;playing?:boolean;
+  mediaTime?:number;playing?:boolean;previewCue?:number;
 };
 export type PhoneStageHandle = {
   ready(): boolean;
@@ -50,7 +50,7 @@ export const PhoneStage=forwardRef<PhoneStageHandle,PhoneStageProps>(function Ph
     beginCapture:(width,height,supersample)=>runtime.current?.beginCapture(width,height,supersample),
     endCapture:()=>runtime.current?.endCapture(),
     capture:(width,height)=>runtime.current?.capture(width,height)??null,
-    applyFrame:changes=>runtime.current?.apply(changes),
+    applyFrame:changes=>runtime.current?.apply({...changes,previewCue:0}),
     seekMedia:seconds=>runtime.current?.seekMedia(seconds)??Promise.resolve(),
   }),[]);
   useEffect(()=>{
@@ -88,7 +88,7 @@ export const PhoneStage=forwardRef<PhoneStageHandle,PhoneStageProps>(function Ph
   // restores its default after a user edits another shot.
   useEffect(()=>{
     runtime.current?.apply({shotId:frame.shotId,view:frame.view,transition:frame.transition,background:frame.background,color:frame.color,
-      interaction:frame.interaction,fold:frame.fold,sceneSettings:frame.sceneSettings,mediaTime:frame.mediaTime,playing:frame.playing});
+      interaction:frame.interaction,fold:frame.fold,previewCue:frame.previewCue,sceneSettings:frame.sceneSettings,mediaTime:frame.mediaTime,playing:frame.playing});
   });
   useEffect(()=>{
     if(!attached||attached!==runtime.current)return;
